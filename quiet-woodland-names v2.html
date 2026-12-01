@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quiet Woodland: Last Name Standing</title>
+<style>
+  :root { --paper:#f6f1e4; --ink:#3b2f2a; --leaf:#5c9a57; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; background:var(--paper);
+    font-family:"Sassoon Infant","Sassoon Infant Std","Sassoon Primary","Comic Sans MS","Trebuchet MS",sans-serif; color:var(--ink); }
+  #scene { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  #scene path { stroke-linecap:round; stroke-linejoin:round; }
+
+  #bouncer { position:fixed; left:0; top:0; width:120px; height:90px; opacity:0; transition:opacity 1.2s; pointer-events:none; will-change:transform; }
+  #bouncer svg { width:100%; height:100%; overflow:visible; }
+  #glow { transition:fill .4s; }
+
+  #classbar { position:fixed; left:0; right:0; bottom:0; height:14px; background:rgba(59,47,42,.12); display:none; }
+  #classbar i { display:block; height:100%; width:0; background:var(--leaf); }
+  #classbar b { position:absolute; top:-5px; bottom:0; width:3px; background:var(--ink); }
+
+  #hits { position:fixed; left:18px; top:14px; font-size:26px; opacity:0; transition:opacity 1s; }
+  #banner { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; font-size:12vw; font-weight:bold;
+    color:#e08a3c; text-shadow:0 4px 0 #fff; opacity:0; pointer-events:none; transform:scale(.6); transition:opacity .4s, transform .4s; }
+  #banner.on { opacity:1; transform:scale(1); }
+  .nm { position:fixed; left:0; top:0; display:flex; align-items:center; justify-content:center; white-space:nowrap; overflow:hidden;
+    background:#fff; border:2px solid var(--ink); border-radius:999px; pointer-events:none;
+    transition:opacity .5s, transform .5s, background .5s; }
+  .nm.out { opacity:0; transform:scale(1.5); }
+  .nm.win { background:#f8d66d; border-width:4px; z-index:2; }
+  #banner { white-space:pre-line; text-align:center; line-height:1.05; }
+  .confetti { position:fixed; width:22px; height:14px; border-radius:14px 0 14px 0; pointer-events:none; }
+
+  #cog { position:fixed; right:12px; bottom:20px; width:44px; height:44px; border-radius:50%; border:2px solid var(--ink);
+    background:#fff; font-size:22px; cursor:pointer; opacity:.18; }
+  #cog:hover, #cog:focus { opacity:1; }
+
+  #panel { position:fixed; right:12px; bottom:74px; width:340px; max-width:calc(100vw - 24px); max-height:calc(100vh - 90px); overflow:auto;
+    background:#fff; border:2px solid var(--ink); border-radius:14px; padding:14px 16px; display:none; font-size:16px; }
+  #panel h2 { margin:0 0 8px; font-size:20px; }
+  #panel label { display:block; margin:12px 0 4px; }
+  #panel input[type=range] { width:100%; }
+  #panel small { display:block; opacity:.75; line-height:1.3; }
+  .meter { position:relative; height:22px; background:#eee7d6; border-radius:11px; overflow:hidden; border:1px solid var(--ink); }
+  .meter i { display:block; height:100%; width:0; background:var(--leaf); }
+  .meter b { position:absolute; top:0; bottom:0; width:3px; background:var(--ink); }
+  button.btn { font:inherit; padding:8px 12px; border-radius:10px; border:2px solid var(--ink); background:#fdf7e6; cursor:pointer; margin:4px 4px 0 0; }
+  button.btn.main { background:var(--leaf); color:#fff; }
+  button.btn:disabled { opacity:.5; }
+  .row { display:flex; flex-wrap:wrap; align-items:center; }
+  .chk { display:flex !important; align-items:center; gap:8px; }
+
+  #start { position:fixed; inset:0; background:var(--paper); display:flex; align-items:center; justify-content:center; text-align:center; padding:24px; }
+  #start div { max-width:560px; }
+  #start h1 { font-size:54px; margin:0 0 8px; }
+  #start p { font-size:20px; line-height:1.4; }
+  #start button { font-size:22px; padding:12px 20px; }
+  #err { color:#b3261e; min-height:1.4em; }
+</style>
+</head>
+<body>
+<svg id="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-label="Woodland scene"></svg>
+
+<div id="bouncer"><svg viewBox="0 0 120 90">
+  <ellipse id="glow" cx="60" cy="50" rx="34" ry="28" fill="#ffe46b" opacity=".55"/>
+  <ellipse cx="40" cy="26" rx="20" ry="11" fill="#fff" stroke="#3b2f2a" stroke-width="3" transform="rotate(-25 40 26)"/>
+  <ellipse cx="78" cy="26" rx="20" ry="11" fill="#fff" stroke="#3b2f2a" stroke-width="3" transform="rotate(25 78 26)"/>
+  <ellipse cx="60" cy="50" rx="24" ry="17" fill="#6b5a4c" stroke="#3b2f2a" stroke-width="3"/>
+  <path d="M50,35 V65 M62,33 V67" stroke="#3b2f2a" stroke-width="3" fill="none"/>
+  <circle cx="88" cy="48" r="11" fill="#6b5a4c" stroke="#3b2f2a" stroke-width="3"/>
+  <circle cx="92" cy="45" r="2.5" fill="#fff"/>
+  <path d="M93,38 Q100,26 106,28 M88,37 Q90,24 96,22" stroke="#3b2f2a" stroke-width="3" fill="none" stroke-linecap="round"/>
+</svg></div>
+
+<div id="classbar"><i></i><b></b></div>
+<div id="hits"></div>
+<div id="banner">CORNER!</div>
+
+<button id="cog" title="Settings (S)" aria-label="Settings">⚙</button>
+<div id="panel">
+  <h2>Teacher settings</h2>
+  <div class="meter"><i id="mFill"></i><b id="mMark"></b></div>
+  <small id="mText">Noise now: – &nbsp;|&nbsp; Limit: –</small>
+
+  <div class="row">
+    <button class="btn main" id="calib">Calibrate</button>
+    <small id="calibMsg" style="flex:1;min-width:150px">Press while the class is at the loudest level you will accept.</small>
+  </div>
+
+  <label for="thr">Noise limit (drag right to allow more noise)</label>
+  <input type="range" id="thr" min="5" max="95" step="1">
+
+  <label for="mins">Minutes of quiet to finish the woodland: <b id="minsV"></b></label>
+  <input type="range" id="mins" min="1" max="15" step="0.5">
+  <small>Rare animals arrive after that, about one per <span id="rareV"></span> seconds.</small>
+
+  <label for="bSize">Bee size: <b id="bSizeV"></b></label>
+  <input type="range" id="bSize" min="0.5" max="3" step="0.1">
+  <label for="bSpeed">Bee speed: <b id="bSpeedV"></b></label>
+  <input type="range" id="bSpeed" min="0.25" max="3" step="0.05">
+
+  <label class="chk"><input type="checkbox" id="showBar"> Show noise bar to the class</label>
+
+  <label for="csv">Class names (CSV file, one name per row)</label>
+  <input type="file" id="csv" accept=".csv,.txt,text/csv,text/plain">
+  <div class="row">
+    <small id="csvMsg" style="flex:1;min-width:150px">No names loaded.</small>
+    <button class="btn" id="csvClear">Remove names</button>
+  </div>
+
+  <div id="demoBox" style="display:none">
+    <label for="demo">Test noise level (no microphone)</label>
+    <input type="range" id="demo" min="0" max="100" value="10">
+  </div>
+
+  <div class="row" style="margin-top:8px">
+    <button class="btn" id="reset">Clear scene</button>
+    <button class="btn" id="full">Full screen</button>
+    <button class="btn" id="closeP">Hide</button>
+  </div>
+  <small style="margin-top:8px">Keys: S settings, F full screen, C calibrate.</small>
+</div>
+
+<div id="start"><div>
+  <h1>Quiet Woodland</h1>
+  <p>The woodland draws itself while the room is quiet.<br>Then the bee knocks out names until one is left.<br>Noise rubs it all out again.</p>
+  <p><button class="btn main" id="go">Start with microphone</button>
+     <button class="btn" id="goDemo">Try without microphone</button></p>
+  <p id="err"></p>
+</div></div>
+
+<script>
+(function () {
+'use strict';
+var NS = 'http://www.w3.org/2000/svg';
+var INK = '#3b2f2a';
+var $ = function (id) { return document.getElementById(id); };
+var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
+
+/* ---------- seeded random so the woodland is the same every time ---------- */
+var seed = 20261116;
+function rnd() { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+function r(a, b) { return a + rnd() * (b - a); }
+function f(n) { return Math.round(n * 10) / 10; }
+
+/* ---------- shape helpers (all drawn around a base point at 0,0) ---------- */
+function circ(cx, cy, rad) { return 'M' + f(cx - rad) + ',' + f(cy) + ' a' + rad + ',' + rad + ' 0 1,0 ' + (2 * rad) + ',0 a' + rad + ',' + rad + ' 0 1,0 ' + (-2 * rad) + ',0'; }
+function ell(cx, cy, rx, ry) { return 'M' + f(cx - rx) + ',' + f(cy) + ' a' + rx + ',' + ry + ' 0 1,0 ' + (2 * rx) + ',0 a' + rx + ',' + ry + ' 0 1,0 ' + (-2 * rx) + ',0'; }
+function blob(cx, cy, rx, ry, n, puff) {
+  var d = '', i, a, a2, j;
+  for (i = 0; i <= n; i++) {
+    a = (i / n) * Math.PI * 2 - Math.PI / 2;
+    j = (i === 0 || i === n) ? 1 : r(0.92, 1.08);
+    var x = cx + Math.cos(a) * rx * j, y = cy + Math.sin(a) * ry * j;
+    if (i === 0) { d = 'M' + f(x) + ',' + f(y); var x0 = x, y0 = y; }
+    else {
+      a2 = ((i - 0.5) / n) * Math.PI * 2 - Math.PI / 2;
+      if (i === n) { x = x0; y = y0; }
+      d += ' Q' + f(cx + Math.cos(a2) * rx * puff) + ',' + f(cy + Math.sin(a2) * ry * puff) + ' ' + f(x) + ',' + f(y);
+    }
+  }
+  return d + ' Z';
+}
+var GREENS = ['#8fc27c', '#7fb56f', '#a3cf8a', '#6fa765'];
+var PINES = ['#5d9467', '#4f8a5e', '#6a9f6f'];
+var PETALS = ['#f2a7c3', '#f6d05c', '#c7a6ea', '#f59a7a', '#ffffff'];
+
+function tree() { return [
+  { d: 'M-14,0 C-10,-60 -10,-110 -8,-150 L8,-150 C10,-110 10,-60 16,0 Z', fill: '#a98562' },
+  { d: 'M0,-150 L-30,-190 M2,-150 L28,-200', fill: 'none' },
+  { d: blob(0, -215, r(88, 104), r(74, 86), 9, 1.22), fill: GREENS[Math.floor(r(0, 4))] } ]; }
+function pine() { return [
+  { d: 'M-10,-40 L-10,0 L10,0 L10,-40', fill: '#a98562' },
+  { d: 'M0,-320 L-45,-230 L-22,-230 L-70,-140 L-30,-140 L-90,-40 L90,-40 L30,-140 L70,-140 L22,-230 L45,-230 Z', fill: PINES[Math.floor(r(0, 3))] } ]; }
+function bush() { return [{ d: blob(0, -30, r(58, 70), r(30, 36), 7, 1.25), fill: GREENS[Math.floor(r(0, 4))] },
+  { d: circ(-20, -34, 4) + circ(8, -22, 4) + circ(26, -38, 4), fill: '#d9574a', sw: 2 }]; }
+function rock() { return [{ d: 'M-40,0 C-48,-25 -25,-45 0,-42 C28,-46 46,-22 40,0 Z', fill: '#cfcabf' }, { d: 'M-12,-38 L-4,-22 L-14,-10', fill: 'none', sw: 2 }]; }
+function logShape() { return [
+  { d: 'M-80,-40 L60,-40 A14,20 0 0 1 60,0 L-80,0 A14,20 0 0 1 -80,-40 Z', fill: '#a07a55' },
+  { d: ell(60, -20, 14, 20), fill: '#e6cfa6' },
+  { d: ell(60, -20, 6, 9) + ' M-50,-28 L-10,-28 M-30,-14 L20,-14', fill: 'none', sw: 2 } ]; }
+function fern() { return [{ d: 'M0,0 Q-10,-30 -38,-44 M0,0 Q-4,-40 -18,-62 M0,0 Q2,-44 4,-70 M0,0 Q8,-38 26,-58 M0,0 Q14,-26 42,-38', fill: 'none', stroke: '#4f8a4b', sw: 4 }]; }
+function mushroom() { return [
+  { d: 'M-7,0 C-6,-15 -6,-22 -5,-28 L5,-28 C6,-22 6,-15 7,0 Z', fill: '#f6eedd' },
+  { d: 'M-27,-26 C-25,-60 25,-60 27,-26 Z', fill: '#d9574a' },
+  { d: circ(-10, -40, 4) + circ(6, -46, 4) + circ(13, -34, 3), fill: '#fff', sw: 1.5 } ]; }
+function flower() { var c = PETALS[Math.floor(r(0, 5))], d = '', i, a;
+  for (i = 0; i < 5; i++) { a = i / 5 * Math.PI * 2 - Math.PI / 2; d += circ(Math.cos(a) * 10, -54 + Math.sin(a) * 10, 7); }
+  return [{ d: 'M0,0 Q5,-25 0,-46 M2,-18 Q16,-26 18,-36', fill: 'none', stroke: '#4f8a4b', sw: 3 }, { d: d, fill: c, sw: 2 }, { d: circ(0, -54, 5), fill: '#f2b63c', sw: 2 }]; }
+function sun() { var d = '', i, a; for (i = 0; i < 10; i++) { a = i / 10 * Math.PI * 2; d += 'M' + f(Math.cos(a) * 64) + ',' + f(Math.sin(a) * 64) + ' L' + f(Math.cos(a) * 88) + ',' + f(Math.sin(a) * 88) + ' '; }
+  return [{ d: circ(0, 0, 50), fill: '#f8d66d' }, { d: d, fill: 'none', stroke: '#e0a93a', sw: 4 }]; }
+function cloud() { return [{ d: blob(0, 0, r(85, 105), r(30, 38), 8, 1.3), fill: '#ffffff' }]; }
+function birds() { return [{ d: 'M-22,-4 Q-10,-18 0,0 Q10,-18 22,-4 M48,-34 Q58,-46 66,-30 Q74,-46 84,-34 M-80,-40 Q-70,-52 -62,-36 Q-54,-52 -44,-40', fill: 'none' }]; }
+function butterfly() { var c = PETALS[Math.floor(r(0, 4))]; return [
+  { d: 'M0,-8 C-22,-34 -34,-10 -4,0 C-26,6 -18,24 0,8 Z M0,-8 C22,-34 34,-10 4,0 C26,6 18,24 0,8 Z', fill: c, sw: 2 },
+  { d: 'M0,-12 L0,12 M0,-12 Q-6,-22 -10,-22 M0,-12 Q6,-22 10,-22', fill: 'none', sw: 2 } ]; }
+
+/* ---------- rare animals ---------- */
+function eye(x, y) { return { d: circ(x, y, 2.5), fill: INK, sw: 1 }; }
+function rabbit() { return [
+  { d: 'M16,-62 C8,-96 20,-102 24,-64 M26,-63 C28,-100 40,-96 32,-60', fill: '#d9c6ae' },
+  { d: ell(0, -22, 27, 22), fill: '#d9c6ae' }, { d: circ(22, -50, 15), fill: '#d9c6ae' },
+  { d: circ(-27, -18, 7), fill: '#fff' }, eye(28, -53), { d: 'M36,-48 l3,2 l-3,2', fill: 'none', sw: 2 } ]; }
+function hedgehog() { return [
+  { d: 'M-40,0 C-44,-40 20,-48 34,-16 L50,-6 L34,0 Z', fill: '#b79b7a' },
+  { d: 'M-40,-12 L-48,-26 L-32,-28 L-36,-44 L-18,-38 L-14,-54 L0,-42 L10,-54 L16,-38 L30,-42 L26,-24', fill: 'none' },
+  eye(34, -12), { d: circ(50, -6, 3), fill: INK, sw: 1 } ]; }
+function owl() { return [
+  { d: ell(0, -40, 28, 38), fill: '#a4855f' }, { d: 'M-24,-66 L-22,-88 L-8,-74 M24,-66 L22,-88 L8,-74', fill: '#a4855f' },
+  { d: ell(0, -28, 16, 22), fill: '#ead9b6', sw: 2 },
+  { d: circ(-11, -56, 10) + circ(11, -56, 10), fill: '#fff', sw: 2 },
+  { d: circ(-11, -56, 4) + circ(11, -56, 4), fill: INK, sw: 1 },
+  { d: 'M-4,-48 L0,-40 L4,-48 Z', fill: '#e6a23c', sw: 2 },
+  { d: 'M-12,-2 l-4,6 M-8,-2 l0,7 M12,-2 l4,6 M8,-2 l0,7', fill: 'none', sw: 2 } ]; }
+function fox() { return [
+  { d: 'M-20,-4 C-62,-2 -74,-40 -50,-60 C-48,-38 -38,-24 -18,-24 Z', fill: '#e08a3c' },
+  { d: 'M-50,-60 C-62,-50 -64,-38 -57,-28 C-55,-40 -53,-50 -50,-60 Z', fill: '#fff', sw: 2 },
+  { d: 'M-20,0 C-34,-30 -20,-70 4,-78 C22,-70 26,-30 22,0 Z', fill: '#e08a3c' },
+  { d: 'M-4,-58 C-8,-30 10,-22 16,-58 Z', fill: '#fff', sw: 2 },
+  { d: 'M-18,-80 L-14,-116 L0,-98 L14,-98 L28,-116 L32,-80 L7,-56 Z', fill: '#e08a3c' },
+  { d: 'M-6,-74 L7,-56 L20,-74 Z', fill: '#fff', sw: 2 },
+  eye(-3, -86), eye(17, -86), { d: circ(7, -59, 3.5), fill: INK, sw: 1 } ]; }
+function badger() { return [
+  { d: ell(0, -24, 52, 22), fill: '#9a9a9a' },
+  { d: 'M-34,-6 L-34,2 M-14,-3 L-14,2 M18,-3 L18,2 M36,-6 L36,2', fill: 'none', sw: 6 },
+  { d: 'M38,-38 C60,-44 82,-30 90,-16 C80,-6 58,-4 38,-10 Z', fill: '#fff' },
+  { d: 'M44,-36 C60,-36 74,-28 86,-18 L84,-13 C70,-20 58,-24 42,-26 Z', fill: '#444', sw: 2 },
+  { d: circ(42, -40, 6), fill: '#444', sw: 2 }, { d: circ(90, -16, 3.5), fill: INK, sw: 1 } ]; }
+function deer() { return [
+  { d: 'M-38,-62 L-40,0 M-22,-58 L-20,0 M24,-58 L22,0 M40,-62 L42,0', fill: 'none', sw: 6 },
+  { d: ell(0, -80, 56, 28), fill: '#c29466' },
+  { d: 'M-54,-86 L-66,-96 L-56,-76', fill: '#fff', sw: 2 },
+  { d: 'M34,-98 C44,-120 50,-135 54,-150 L74,-146 C66,-125 60,-105 52,-76 Z', fill: '#c29466' },
+  { d: ell(72, -156, 20, 13), fill: '#c29466' },
+  { d: 'M56,-164 L44,-180 L62,-172', fill: '#c29466', sw: 2 },
+  { d: 'M62,-168 C58,-190 50,-200 44,-214 M56,-192 L42,-192 M70,-168 C74,-190 82,-200 88,-214 M76,-192 L90,-190', fill: 'none' },
+  { d: circ(-20, -90, 4) + circ(-2, -96, 4) + circ(16, -88, 4) + circ(-8, -78, 3), fill: '#fff', sw: 1 },
+  eye(77, -159), { d: circ(91, -154, 3.5), fill: INK, sw: 1 } ]; }
+
+/* ---------- the scene list, in the order things get drawn ---------- */
+var svg = $('scene'), layers = {};
+['sky', 'hill', 'back', 'ground', 'water', 'mid', 'props', 'animals'].forEach(function (n) {
+  var g = document.createElementNS(NS, 'g'); svg.appendChild(g); layers[n] = g; });
+
+var items = [], total = 0, baseTotal = 0;
+function add(layer, shapes, x, y, s, cost, rare) {
+  s = s || 1;
+  var g = document.createElementNS(NS, 'g');
+  g.setAttribute('transform', 'translate(' + x + ',' + y + ') scale(' + s + ')');
+  g.style.display = 'none';
+  var paths = shapes.map(function (sh) {
+    var p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', sh.d);
+    p.setAttribute('pathLength', '1');
+    p.setAttribute('fill', sh.fill || 'none');
+    p.setAttribute('stroke', sh.stroke || INK);
+    p.setAttribute('stroke-width', f((sh.sw || 3.5) / Math.sqrt(s)));
+    p.setAttribute('stroke-dasharray', '1');
+    p.setAttribute('stroke-dashoffset', '1');
+    p.setAttribute('fill-opacity', '0');
+    g.appendChild(p);
+    return p;
+  });
+  layers[layer].appendChild(g);
+  items.push({ g: g, paths: paths, start: total, cost: cost || 1, last: -1, rare: !!rare });
+  total += cost || 1;
+  if (!rare) baseTotal = total;
+}
+var raw = function (d, fill) { return [{ d: d, fill: fill }]; };
+
+add('ground', raw('M-20,650 Q300,608 700,640 T1620,630 L1620,920 L-20,920 Z', '#cfe3b0'), 0, 0);
+add('mid', tree(), 200, 762, 1.15);
+add('hill', raw('M-20,560 Q250,440 600,520 T1150,500 T1620,540 L1620,920 L-20,920 Z', '#e3eed1'), 0, 0);
+add('mid', pine(), 1440, 768, 1.05);
+add('props', fern(), 610, 812, 1.3);
+add('back', tree(), 640, 655, 0.75);
+add('water', raw('M880,643 C940,700 760,740 820,800 C860,850 760,880 740,920 L960,920 C990,860 1010,830 960,790 C900,740 1040,700 962,640 Z', '#bfe0ee'), 0, 0);
+add('props', flower(), 670, 866, 1.3);
+add('back', pine(), 120, 652, 0.75);
+add('props', bush(), 1060, 748, 1.2);
+add('mid', tree(), 1180, 772, 1.15);
+add('props', rock(), 715, 818, 1.1);
+add('sky', sun(), 1390, 130, 1);
+add('back', tree(), 1250, 650, 0.75);
+add('props', mushroom(), 520, 866, 1.3);
+add('props', logShape(), 400, 862, 1.25);
+add('back', pine(), 470, 656, 0.7);
+add('props', flower(), 1110, 800, 1.3);
+add('sky', cloud(), 300, 140, 1);
+add('mid', pine(), 520, 752, 1.0);
+add('props', bush(), 90, 824, 1.2);
+add('back', tree(), 300, 652, 0.75);
+add('props', fern(), 1395, 800, 1.3);
+add('props', mushroom(), 556, 856, 1.0);
+add('sky', birds(), 620, 220, 1.1);
+add('back', pine(), 1080, 652, 0.75);
+add('props', flower(), 240, 872, 1.3);
+add('props', rock(), 1008, 778, 0.9);
+add('back', tree(), 1530, 656, 0.75);
+add('props', bush(), 672, 728, 1.0);
+add('props', flower(), 330, 748, 1.2);
+add('sky', cloud(), 930, 100, 0.9);
+add('props', mushroom(), 1455, 866, 1.3);
+add('back', pine(), 1420, 650, 0.7);
+add('props', fern(), 60, 752, 1.1);
+add('props', butterfly(), 450, 650, 1.1);
+add('props', flower(), 1560, 800, 1.3);
+add('props', rock(), 1525, 862, 1.0);
+add('back', tree(), 860, 650, 0.6);
+add('props', mushroom(), 160, 868, 1.2);
+add('sky', cloud(), 1120, 215, 0.7);
+add('props', flower(), 1325, 735, 1.2);
+add('props', butterfly(), 1010, 590, 1.0);
+add('props', fern(), 1150, 868, 1.2);
+add('props', flower(), 800, 628, 1.0);
+/* rare animals: each takes as long as five ordinary things */
+add('animals', rabbit(), 1248, 716, 1.0, 5, true);
+add('animals', hedgehog(), 618, 878, 1.1, 5, true);
+add('animals', owl(), 388, 814, 1.15, 5, true);
+add('animals', fox(), 300, 848, 1.15, 5, true);
+add('animals', badger(), 1085, 872, 1.1, 5, true);
+add('animals', deer(), 1340, 858, 1.05, 5, true);
+
+/* ---------- state ---------- */
+var store = { get: function (k, d) { try { var v = localStorage.getItem('qw_' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+              set: function (k, v) { try { localStorage.setItem('qw_' + k, JSON.stringify(v)); } catch (e) {} } };
+var progress = 0;                 // how much of the scene exists, in "things"
+var level = 0, smooth = 0;        // noise 0-100
+var threshold = store.get('thr', 45);
+var minutes = store.get('mins', 3);
+var showBar = store.get('bar', false);
+var hits = store.get('hits', 0);
+var beeSize = store.get('bsize', 1), beeSpeed = store.get('bspeed', 1);
+var running = false, demo = false, analyser = null, buf = null;
+var calibrating = 0, calSum = 0, calN = 0;
+
+function render() {
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i], t = clamp((progress - it.start) / it.cost, 0, 1);
+    if (t === it.last) continue;
+    it.last = t;
+    if (t <= 0) { it.g.style.display = 'none'; continue; }
+    it.g.style.display = '';
+    var n = it.paths.length;
+    for (var j = 0; j < n; j++) {
+      // paths within one thing are drawn one after another, then coloured in
+      var lt = clamp(t * (n + 1) - j, 0, 2);
+      it.paths[j].setAttribute('stroke-dashoffset', f(1 - clamp(lt, 0, 1)) === 0 ? '0' : String(1 - clamp(lt, 0, 1)));
+      it.paths[j].setAttribute('fill-opacity', String(clamp(lt - 0.8, 0, 1)));
+    }
+  }
+}
+
+/* ---------- microphone ---------- */
+function readLevel() {
+  if (demo || !analyser) return +$('demo').value;
+  analyser.getFloatTimeDomainData(buf);
+  var s = 0; for (var i = 0; i < buf.length; i++) s += buf[i] * buf[i];
+  var db = 20 * Math.log10(Math.sqrt(s / buf.length) + 1e-7);
+  return clamp((db + 70) / 60 * 100, 0, 100);   // -70 dB .. -10 dB mapped to 0 .. 100
+}
+function startMic() {
+  $('err').textContent = '';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    $('err').textContent = 'This browser will not give the page a microphone. Try Chrome or Edge.'; return; }
+  navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
+    .then(function (stream) {
+      var AC = window.AudioContext || window.webkitAudioContext, ctx = new AC();
+      if (ctx.state === 'suspended') ctx.resume();
+      analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
+      buf = new Float32Array(analyser.fftSize);
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      begin(false);
+    })
+    .catch(function (e) {
+      $('err').textContent = 'Microphone not available (' + (e && e.name || 'error') + '). Allow it in the browser, or try without.'; });
+}
+function begin(isDemo) {
+  demo = isDemo; running = true;
+  $('start').style.display = 'none';
+  $('demoBox').style.display = demo ? '' : 'none';
+  if (demo) openPanel(true);
+  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {}
+  last = performance.now();
+  requestAnimationFrame(tick);
+}
+
+/* ---------- bouncer ---------- */
+var bEl = $('bouncer'), bx = 200, by = 150, bvx = 150, bvy = 118, bOn = false, hue = 0;
+var GLOWS = ['#ffe46b', '#8fe38a', '#7fd4f5', '#f5a3d0', '#ffb36b', '#c9a6ff'];
+function steer() {            // small random wobble on every bounce, so no name can be missed for ever
+  var a = Math.atan2(Math.abs(bvy), Math.abs(bvx)) + (Math.random() - 0.5) * 0.36;
+  a = clamp(a, 0.38, 1.19);
+  var sx = bvx < 0 ? -1 : 1, sy = bvy < 0 ? -1 : 1;
+  bvx = Math.cos(a) * sx; bvy = Math.sin(a) * sy;
+}
+function bounce(dt) {
+  var want = progress >= baseTotal * 0.6;
+  if (want !== bOn) {
+    bOn = want; bEl.style.opacity = want ? '1' : '0';
+    if (want) { bx = (0.2 + Math.random() * 0.5) * innerWidth; by = (0.25 + Math.random() * 0.4) * innerHeight; steer(); }
+  }
+  if (!bOn) return;
+  var w = 120 * beeSize, h = 90 * beeSize, maxX = Math.max(innerWidth - w, 1), maxY = Math.max(innerHeight - h, 1), hitX = false, hitY = false;
+  var alive = aliveCount(), sp = 190;
+  if (nameState === 'on' && labels.length) sp = 190 + 150 * (1 - alive / labels.length);   // quickens as names go
+  sp *= beeSpeed;
+  var m = Math.sqrt(bvx * bvx + bvy * bvy) || 1; bvx = bvx / m * sp; bvy = bvy / m * sp;
+  bx += bvx * dt; by += bvy * dt;
+  if (bx <= 0) { bx = 0; bvx = Math.abs(bvx); hitX = true; } else if (bx >= maxX) { bx = maxX; bvx = -Math.abs(bvx); hitX = true; }
+  if (by <= 0) { by = 0; bvy = Math.abs(bvy); hitY = true; } else if (by >= maxY) { by = maxY; bvy = -Math.abs(bvy); hitY = true; }
+  if (hitX || hitY) {
+    hue = (hue + 1) % GLOWS.length; $('glow').setAttribute('fill', GLOWS[hue]);
+    var nearX = Math.min(bx, maxX - bx), nearY = Math.min(by, maxY - by);
+    if (nearX < 14 && nearY < 14) corner();
+    steer();
+  }
+  if (nameState === 'on') {
+    for (var i = 0; i < labels.length && alive > 1; i++) {
+      var L = labels[i];
+      if (L.alive && bx < L.x + L.w && bx + w > L.x && by < L.y + L.h && by + h > L.y) {
+        L.alive = false; L.el.classList.add('out'); alive--;
+      }
+    }
+    if (alive === 1) declareWinner();
+  }
+  bEl.style.transform = 'translate(' + f(bx) + 'px,' + f(by) + 'px) scaleX(' + (bvx < 0 ? -1 : 1) + ')';
+}
+
+/* ---------- names round the edge ---------- */
+var names = store.get('names', []);
+var labels = [], nameState = 'off', loudT = 0, quietT = 0, wonT = 0, bannerTimer = 0;
+var FONT = '"Sassoon Infant","Sassoon Infant Std","Sassoon Primary","Comic Sans MS","Trebuchet MS",sans-serif';
+var measure = document.createElement('canvas').getContext('2d');
+function aliveCount() { var n = 0; for (var i = 0; i < labels.length; i++) if (labels[i].alive) n++; return n; }
+function parseCSV(text) {
+  var out = [];
+  text.replace(/^﻿/, '').split(/\r?\n/).forEach(function (line, i) {
+    var cell = line.split(/[,;\t]/)[0].replace(/^\s*"?|"?\s*$/g, '').trim();
+    if (!cell) return;
+    if (i === 0 && /^(first ?name|forename|name|names|pupil|pupils|child|children)$/i.test(cell)) return;
+    out.push(cell.slice(0, 24));
+  });
+  return out.slice(0, 60);
+}
+function setNames(list) {
+  names = list; store.set('names', names); clearNames();
+  $('csvMsg').textContent = names.length ? names.length + ' names loaded' + (names.length < 2 ? ' (need at least 2).' : '.') : 'No names loaded.';
+}
+function clearNames() {
+  labels.forEach(function (L) { L.el.remove(); }); labels = [];
+  nameState = 'off'; quietT = 0; wonT = 0;
+  clearTimeout(bannerTimer); $('banner').classList.remove('on');
+}
+function layout() {
+  var W = innerWidth, H = innerHeight, N = labels.length, fs, w, h, gap = 6, perTop, perSide, i;
+  if (!N) return;
+  for (fs = 30; fs >= 10; fs--) {
+    measure.font = fs + 'px ' + FONT;
+    var maxW = 0; for (i = 0; i < N; i++) maxW = Math.max(maxW, measure.measureText(labels[i].name).width);
+    w = Math.ceil(maxW + fs * 1.3); h = Math.ceil(fs * 1.7);
+    perTop = Math.floor((W - 8) / (w + gap)); perSide = Math.floor((H - 2 * (h + gap) - 8) / (h + gap));
+    if (2 * perTop + 2 * perSide >= N) break;
+  }
+  perTop = Math.max(perTop, 1); perSide = Math.max(perSide, 0);
+  var caps = [perTop, perSide, perTop, perSide], c = [0, 0, 0, 0], placed = 0, e, best;
+  while (placed < N) {             // share the names out fairly between the four edges
+    best = -1;
+    for (e = 0; e < 4; e++) if (c[e] < caps[e] && (best < 0 || c[e] / caps[e] < c[best] / caps[best])) best = e;
+    if (best < 0) best = 0;
+    c[best]++; placed++;
+  }
+  var idx = 0, y0 = h + gap + 4, avail = H - 2 * (h + gap) - 8;
+  for (e = 0; e < 4; e++) for (i = 0; i < c[e]; i++) {
+    var L = labels[idx++];
+    if (e === 0 || e === 2) { L.x = (i + 0.5) * W / c[e] - w / 2; L.y = e === 0 ? 4 : H - h - 4; }
+    else { L.y = y0 + (i + 0.5) * avail / c[e] - h / 2; L.x = e === 3 ? 4 : W - w - 4; }
+    L.w = w; L.h = h;
+    L.el.style.cssText = 'left:' + f(L.x) + 'px;top:' + f(L.y) + 'px;width:' + w + 'px;height:' + h + 'px;font-size:' + fs + 'px';
+  }
+}
+function startRound() {
+  clearNames();
+  if (names.length < 2) return;
+  var list = names.slice(), i, j, t;
+  for (i = list.length - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = list[i]; list[i] = list[j]; list[j] = t; }
+  labels = list.map(function (n) {
+    var el = document.createElement('div'); el.className = 'nm out'; el.textContent = n;
+    document.body.insertBefore(el, bEl);
+    return { name: n, el: el, alive: true, x: 0, y: 0, w: 0, h: 0 };
+  });
+  layout();
+  // start the bee in the middle so nobody is knocked out before the round begins
+  bx = innerWidth / 2 - 60 * beeSize; by = innerHeight / 2 - 45 * beeSize;
+  requestAnimationFrame(function () { labels.forEach(function (L) { L.el.classList.remove('out'); }); });
+  nameState = 'on';
+}
+function declareWinner() {
+  var win = null; labels.forEach(function (L) { if (L.alive) win = L; });
+  if (!win) return;
+  nameState = 'won'; wonT = 0; win.el.classList.add('win');
+  showBanner('Winner!\n' + win.name, '9vw', 7000);
+  confetti(innerWidth / 2, innerHeight / 2, 70);
+}
+function namesTick(dt) {
+  loudT = smooth > threshold ? loudT + dt : 0;
+  quietT = smooth < threshold - 3 ? quietT + dt : 0;
+  var ready = progress >= baseTotal && names.length >= 2;
+  if (nameState !== 'off' && (loudT > 1 || !ready)) { clearNames(); return; }   // talking: every name goes
+  if (nameState === 'off' && ready && quietT > 3) startRound();
+  else if (nameState === 'won') { wonT += dt; if (wonT > 8) startRound(); }
+}
+function showBanner(text, size, ms) {
+  var b = $('banner'); b.textContent = text; b.style.fontSize = size; b.classList.add('on');
+  clearTimeout(bannerTimer); bannerTimer = setTimeout(function () { b.classList.remove('on'); }, ms);
+}
+function confetti(x, y, n) {
+  for (var i = 0; i < n; i++) (function () {
+    var c = document.createElement('div'); c.className = 'confetti';
+    c.style.background = GREENS.concat(PETALS)[Math.floor(Math.random() * 8)];
+    c.style.left = x + 'px'; c.style.top = y + 'px';
+    document.body.appendChild(c);
+    var a = Math.random() * Math.PI * 2, d = 200 + Math.random() * 500;
+    if (c.animate) c.animate([{ transform: 'translate(0,0) rotate(0)', opacity: 1 },
+      { transform: 'translate(' + Math.cos(a) * d + 'px,' + (Math.sin(a) * d + 200) + 'px) rotate(' + (Math.random() * 720) + 'deg)', opacity: 0 }],
+      { duration: 1800 + Math.random() * 1200, easing: 'cubic-bezier(.2,.6,.4,1)' });
+    setTimeout(function () { c.remove(); }, 3000);
+  })();
+}
+window.addEventListener('resize', layout);
+
+var lastCorner = 0;
+function corner() {
+  var now = performance.now(); if (now - lastCorner < 3000) return; lastCorner = now;
+  hits++; store.set('hits', hits); showHits();
+  if (nameState !== 'won') showBanner('CORNER!', '12vw', 2200);
+  confetti(bx + 60 * beeSize, by + 45 * beeSize, 40);
+}
+function showHits() { var el = $('hits'); el.textContent = hits ? 'Corner hits: ' + hits : ''; el.style.opacity = hits ? '.7' : '0'; }
+
+/* ---------- main loop ---------- */
+var last = 0, uiT = 0;
+function tick(now) {
+  var dt = Math.min((now - last) / 1000, 0.25); last = now;
+  level = readLevel();
+  // rises quickly, settles slowly, so one cough costs little but steady chatter counts
+  var k = level > smooth ? 1 - Math.exp(-dt / 0.35) : 1 - Math.exp(-dt / 1.2);
+  smooth += (level - smooth) * k;
+
+  if (calibrating > 0) {
+    calibrating -= dt; calSum += level; calN++;
+    $('calibMsg').textContent = 'Listening… ' + Math.max(0, Math.ceil(calibrating));
+    if (calibrating <= 0) {
+      setThreshold(Math.round(clamp(calSum / calN + 4, 5, 95)));
+      $('calibMsg').textContent = 'Limit set. Fine-tune with the slider.'; $('calib').disabled = false;
+    }
+  } else {
+    var over = smooth - threshold;
+    if (over > 0) progress -= (0.35 + over * 0.09) * dt;            // louder = rubbed out faster
+    else if (over < -3) progress += (baseTotal / (minutes * 60)) * dt; // quiet = keeps drawing
+    progress = clamp(progress, 0, total);
+  }
+  namesTick(dt); render(); bounce(dt);
+
+  uiT += dt;
+  if (uiT > 0.08) { uiT = 0;
+    var col = smooth > threshold ? '#d9574a' : smooth > threshold - 3 ? '#e6a23c' : '#5c9a57';
+    var fill = $('mFill'); fill.style.width = smooth + '%'; fill.style.background = col;
+    $('mMark').style.left = threshold + '%';
+    $('mText').innerHTML = 'Noise now: ' + Math.round(smooth) + ' &nbsp;|&nbsp; Limit: ' + threshold;
+    if (showBar) { var cf = $('classbar').firstElementChild; cf.style.width = smooth + '%'; cf.style.background = col; $('classbar').lastElementChild.style.left = threshold + '%'; }
+  }
+  if (running) requestAnimationFrame(tick);
+}
+
+/* ---------- controls ---------- */
+function setThreshold(v) { threshold = v; $('thr').value = v; store.set('thr', v); }
+function setMinutes(v) { minutes = v; $('mins').value = v; $('minsV').textContent = v;
+  $('rareV').textContent = Math.round(5 * minutes * 60 / baseTotal); store.set('mins', v); }
+function openPanel(on) { $('panel').style.display = on ? 'block' : 'none'; }
+function togglePanel() { openPanel($('panel').style.display !== 'block'); }
+function calibrate() { if (!running || calibrating > 0) return; openPanel(true); calibrating = 3; calSum = 0; calN = 0; $('calib').disabled = true; }
+function fullscreen() { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(function () {}); } catch (e) {} }
+
+function setBee(size, speed) {
+  beeSize = size; beeSpeed = speed; store.set('bsize', size); store.set('bspeed', speed);
+  $('bSize').value = size; $('bSpeed').value = speed;
+  $('bSizeV').textContent = Math.round(size * 100) + '%'; $('bSpeedV').textContent = Math.round(speed * 100) + '%';
+  bEl.style.width = (120 * size) + 'px'; bEl.style.height = (90 * size) + 'px';
+}
+setBee(beeSize, beeSpeed);
+$('bSize').addEventListener('input', function () { setBee(+this.value, beeSpeed); });
+$('bSpeed').addEventListener('input', function () { setBee(beeSize, +this.value); });
+setThreshold(threshold); setMinutes(minutes); showHits();
+$('showBar').checked = showBar; $('classbar').style.display = showBar ? 'block' : 'none';
+$('thr').addEventListener('input', function () { setThreshold(+this.value); });
+$('mins').addEventListener('input', function () { setMinutes(+this.value); });
+$('showBar').addEventListener('change', function () { showBar = this.checked; store.set('bar', showBar); $('classbar').style.display = showBar ? 'block' : 'none'; });
+$('cog').addEventListener('click', togglePanel);
+$('closeP').addEventListener('click', function () { openPanel(false); });
+$('calib').addEventListener('click', calibrate);
+$('reset').addEventListener('click', function () { progress = 0; });
+$('csv').addEventListener('change', function () {
+  var file = this.files && this.files[0]; if (!file) return;
+  var fr = new FileReader();
+  fr.onload = function () { setNames(parseCSV(String(fr.result))); };
+  fr.onerror = function () { $('csvMsg').textContent = 'Could not read that file.'; };
+  fr.readAsText(file);
+});
+$('csvClear').addEventListener('click', function () { $('csv').value = ''; setNames([]); });
+setNames(names);
+$('full').addEventListener('click', fullscreen);
+$('go').addEventListener('click', startMic);
+$('goDemo').addEventListener('click', function () { begin(true); });
+document.addEventListener('keydown', function (e) {
+  if (e.target && e.target.tagName === 'INPUT') return;
+  var k = e.key.toLowerCase();
+  if (k === 's') togglePanel(); else if (k === 'f') fullscreen(); else if (k === 'c') calibrate();
+});
+
+/* hooks for checking the page without a microphone */
+window.__qw = { set: function (p) { progress = clamp(p, 0, total); render(); }, total: function () { return total; }, base: function () { return baseTotal; },
+  tickOnce: function (ms) { tick(last + ms); }, state: function () { return { progress: progress, smooth: smooth, threshold: threshold, bOn: bOn, nameState: nameState, alive: aliveCount(), n: labels.length }; },
+  names: setNames, parse: parseCSV };
+})();
+</script>
+</body>
+</html>
