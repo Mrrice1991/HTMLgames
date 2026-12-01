@@ -1,0 +1,1767 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wildsketch</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Patrick+Hand&family=Courier+Prime:wght@700&display=swap">
+<style>
+/* Layout: a sketchbook page on a desk. The game console (map + overlays + touch pad) is one card; overlays cover the whole card. */
+:root {
+  color-scheme: light;
+  --desk: #d8ccb2;
+  --paper: #f5efe1;
+  --paper-2: #ebe2cc;
+  --ink: #2b2925;
+  --ink-soft: #6c6457;
+  --pencil: #c4553a;
+  --rule: #b9ab8e;
+  --hp-good: #6fae4a;
+  --hp-mid: #e3b83c;
+  --hp-low: #d5553f;
+  --f-display: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
+  --f-ui: 'Patrick Hand', 'Segoe Print', 'Comic Sans MS', cursive;
+  --f-code: 'Courier Prime', 'Courier New', ui-monospace, monospace;
+  --fs: clamp(14px, 1.9vw, 18px);
+}
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  background: var(--desk); color: var(--ink); font-family: var(--f-ui); font-size: var(--fs);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 16px; box-sizing: border-box;
+  background-image: radial-gradient(rgba(80,60,30,.08) 1px, transparent 1px); background-size: 6px 6px;
+}
+* { box-sizing: border-box; }
+button { font: inherit; color: inherit; }
+.wrap { max-width: 780px; margin: 0 auto; display: grid; gap: 10px; }
+/* keep the whole console on screen: the map is 15:11, the touch pad adds about 190px */
+.wrap { max-width: min(780px, max(320px, calc((100dvh - 110px) * 15 / 11))); }
+.touch .wrap { max-width: min(780px, max(320px, calc((100dvh - 300px) * 15 / 11))); }
+#console {
+  position: relative; background: var(--paper); border-radius: 6px; overflow: hidden;
+  box-shadow: 0 1px 0 #fff8 inset, 0 10px 30px -12px rgba(60,40,10,.45), 0 0 0 1px rgba(60,40,10,.18);
+}
+#stage { position: relative; aspect-ratio: 15 / 11; width: 100%; }
+#world { width: 100%; height: 100%; display: block; }
+.hint { text-align: center; color: #5b5244; font-size: .85em; margin: 0; }
+.hint kbd { font-family: var(--f-code); font-size: .85em; background: var(--paper); border: 1px solid var(--rule); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; }
+
+/* touch pad */
+#pad { display: none; grid-template-columns: 1fr auto; align-items: center; padding: 14px 18px 18px; gap: 12px; border-top: 1.5px dashed var(--rule); }
+.dpad { display: grid; grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(3, 52px); gap: 3px; }
+.dpad button, .abtn button, .menu-btn {
+  border: 2px solid var(--ink); background: var(--paper-2); border-radius: 10px; touch-action: none; user-select: none; -webkit-user-select: none;
+  box-shadow: 2px 2px 0 var(--ink); font-size: 1.1em; padding: 0;
+}
+.dpad button.down, .abtn button.down { transform: translate(2px, 2px); box-shadow: none; background: var(--rule); }
+.dpad [data-pad=up] { grid-area: 1 / 2; } .dpad [data-pad=left] { grid-area: 2 / 1; } .dpad [data-pad=right] { grid-area: 2 / 3; } .dpad [data-pad=down] { grid-area: 3 / 2; }
+.abtn { display: grid; grid-template-columns: 60px 60px; gap: 10px; align-items: center; }
+.abtn button { width: 60px; height: 60px; border-radius: 50%; font-family: var(--f-display); font-size: 1.6em; font-weight: 700; }
+.abtn [data-pad=back] { margin-top: 34px; }
+.menu-btn { padding: 6px 14px; font-size: .95em; }
+@media (pointer: coarse), (max-width: 640px) { #pad { display: grid; } .hint.keys { display: none; } }
+.touch #pad { display: grid; } .touch .hint.keys { display: none; }
+.opt.back-opt { border: 1.5px dashed var(--ink-soft); justify-content: center; }
+.opt.back-opt .opt-l { font-size: .95em; color: var(--ink-soft); }
+.bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.bar h1 { font-family: var(--f-display); font-size: 2em; margin: 0; line-height: 1; color: #3b3227; }
+.bar h1 small { font-family: var(--f-ui); font-size: .42em; color: #5b5244; font-weight: 400; margin-left: 8px; }
+
+/* overlays */
+.overlay { position: absolute; inset: 0; background: var(--paper); z-index: 5; }
+#flash { position: absolute; inset: 0; pointer-events: none; z-index: 20; opacity: 0; background: var(--ink); }
+#flash.go { animation: flash .45s steps(1) 1; }
+@keyframes flash { 0% { opacity: .9 } 25% { opacity: 0 } 50% { opacity: .9 } 75% { opacity: 0 } 100% { opacity: 0 } }
+
+/* dialog box (inside stage) */
+#dialog { position: absolute; left: 2.5%; right: 2.5%; bottom: 3%; z-index: 4; background: var(--paper); border: 2px solid var(--ink); border-radius: 8px; padding: .6em .9em; box-shadow: 3px 3px 0 rgba(43,41,37,.85); min-height: 3.4em; }
+#dialogText, #btext { line-height: 1.35; cursor: pointer; }
+.more { font-style: normal; float: right; opacity: 0; color: var(--pencil); }
+.more.on { opacity: 1; animation: bob 0.8s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(3px); } }
+.opts { display: grid; gap: 6px; margin-top: 8px; }
+
+/* option buttons */
+.opt { text-align: left; background: transparent; border: 1.5px solid transparent; border-radius: 6px; padding: .3em .6em; cursor: pointer; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.opt .opt-l { font-size: 1.05em; }
+.opt .opt-s { font-size: .78em; color: var(--ink-soft); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.opt.sel { border-color: var(--ink); background: var(--paper-2); }
+.opt.sel .opt-l::before { content: '▸ '; color: var(--pencil); }
+.opt.dim { opacity: .45; }
+.opt:focus-visible { outline: 2px solid var(--pencil); outline-offset: 1px; }
+.opt.big .opt-l { font-size: 1.25em; }
+
+.chip { display: inline-block; font-size: .72em; line-height: 1; padding: 3px 6px 2px; border-radius: 4px; border: 1.2px solid var(--ink); background: color-mix(in srgb, var(--c) 70%, var(--paper)); color: var(--ink); letter-spacing: .02em; }
+.hp { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.hp-l { font-family: var(--f-code); font-size: .7em; }
+.hp-track { flex: 1; height: 9px; border: 1.5px solid var(--ink); border-radius: 5px; background: var(--paper); overflow: hidden; }
+.hp-fill { display: block; height: 100%; transition: width .45s ease, background .45s; }
+.hp-num { font-size: .8em; color: var(--ink-soft); font-variant-numeric: tabular-nums; margin-top: 2px; }
+.xp { height: 4px; background: var(--paper-2); border-radius: 2px; margin-top: 4px; overflow: hidden; }
+.xp span { display: block; height: 100%; background: #6aa7dc; transition: width .5s; }
+.ib-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ib-top b { font-size: 1.1em; }
+.lv { font-family: var(--f-code); font-size: .78em; }
+.ib-types { display: flex; gap: 4px; margin-top: 2px; flex-wrap: wrap; }
+
+/* sketches */
+.sketch { width: 100%; height: 100%; display: block; overflow: visible; }
+.sketch .ink { fill: #2b2925; }
+.sketch.silhouette .ink { fill: #6f6a5f; }
+
+/* title */
+#title { display: grid; place-items: center; text-align: center; padding: 4%; }
+.title-inner { display: grid; gap: .6em; justify-items: center; width: min(100%, 420px); }
+.title-art { display: flex; gap: 2%; width: 100%; justify-content: center; }
+.title-art > div { width: 30%; aspect-ratio: 1; }
+.title-art > div:nth-child(2) { transform: translateY(-8%); }
+#title h2 { font-family: var(--f-display); font-size: clamp(2.6em, 9vw, 4.2em); margin: 0; line-height: .9; color: #352b22; letter-spacing: .01em; }
+#title h2 span { color: var(--pencil); }
+#title .tag-line { margin: 0; color: var(--ink-soft); }
+#titleOpts { width: min(100%, 280px); margin: 0; }
+#titleOpts .opt { align-items: center; text-align: center; }
+#loadForm { display: grid; gap: 8px; width: min(100%, 360px); }
+#codeInput { font-family: var(--f-code); font-size: 1em; padding: .5em .6em; border: 2px solid var(--ink); border-radius: 6px; background: #fffaf0; text-transform: uppercase; width: 100%; }
+#codeErr { color: var(--hp-low); min-height: 1.3em; margin: 0; font-size: .9em; }
+.row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.btn { border: 2px solid var(--ink); background: var(--paper-2); border-radius: 8px; padding: .3em 1em; cursor: pointer; box-shadow: 2px 2px 0 var(--ink); }
+.btn:active { transform: translate(2px, 2px); box-shadow: none; }
+.btn.primary { background: #f0c9b9; }
+
+/* starter */
+#starter { display: grid; grid-template-rows: auto 1fr; padding: 3% 3% 2%; gap: 2%; overflow: auto; }
+#starter h3 { font-family: var(--f-display); font-size: 2em; margin: 0; text-align: center; }
+#starterOpts { display: grid; gap: 10px; align-content: start; }
+.starter-card { align-items: center; text-align: center; border: 1.5px dashed var(--rule) !important; height: 100%; }
+.starter-card.sel { border: 2px solid var(--ink) !important; }
+.starter-card .opt-l { display: grid; justify-items: center; }
+.starter-card .opt-l::before { content: none !important; }
+.st-art { width: 100%; max-width: 150px; aspect-ratio: 1; display: block; }
+.starter-card .opt-s { justify-content: center; }
+.st-blurb { flex-basis: 100%; font-size: 1.05em; color: var(--ink-soft); }
+
+/* battle */
+#battle { display: grid; grid-template-rows: 1fr auto; }
+.field { position: relative; overflow: hidden; background: var(--paper); --ground: rgba(120,150,80,.45); }
+#battle.trainer .field { --ground: rgba(184,149,102,.5); }
+.sprite { position: absolute; aspect-ratio: 1; isolation: isolate; }
+.sprite::after { content: ""; position: absolute; left: -8%; right: -8%; bottom: -6%; height: 18%; border-radius: 50%; background: radial-gradient(closest-side, var(--ground), transparent); z-index: -1; }
+.sprite.foe { right: 9%; top: 3%; width: min(30%, 46vh); }
+.sprite.me { left: 6%; bottom: 0; width: min(34%, 52vh); }
+.infobox { position: absolute; background: var(--paper); border: 2px solid var(--ink); border-radius: 8px; padding: .4em .7em .5em; width: 44%; box-shadow: 3px 3px 0 rgba(43,41,37,.85); }
+#foeInfo { left: 4%; top: 7%; }
+#meInfo { right: 4%; bottom: 8%; }
+#foeInfo:empty, #meInfo:empty { display: none; }
+.bottom { border-top: 2px solid var(--ink); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: .6em .8em; background: var(--paper); min-height: 6.4em; }
+#bmenu { display: grid; gap: 4px; align-content: start; }
+#bmenu:empty { display: none; }
+.bottom:has(#bmenu:empty) { grid-template-columns: 1fr; }
+@media (max-width: 640px) {
+  .bottom { grid-template-columns: 1fr; }
+  .infobox { width: 50%; font-size: .9em; }
+  .sprite.foe { width: 34%; } .sprite.me { width: 38%; }
+}
+.charm { position: absolute; width: 7%; aspect-ratio: 1; left: 18%; top: 78%; opacity: 0; z-index: 3; pointer-events: none; }
+.charm svg { width: 100%; height: 100%; display: block; }
+.charm.fly { animation: fly .6s cubic-bezier(.3,.1,.5,1) forwards; }
+.charm.rest { opacity: 1; left: 76%; top: 30%; }
+.charm.wobble { animation: wobble .5s ease-in-out; }
+.charm.caught::after { content: '✦ ✦ ✦'; position: absolute; left: 50%; top: -60%; transform: translateX(-50%); white-space: nowrap; color: var(--pencil); font-size: 1.1em; }
+@keyframes fly { 0% { opacity: 1; left: 18%; top: 78%; transform: rotate(0) } 50% { top: 12%; } 100% { opacity: 1; left: 76%; top: 30%; transform: rotate(540deg) } }
+@keyframes wobble { 25% { transform: rotate(-22deg) } 75% { transform: rotate(22deg) } }
+.sprite.shrink { transform: scale(0); opacity: 0; transition: transform .35s ease-in, opacity .35s; }
+.pop { animation: pop .3s ease-out; }
+@keyframes pop { from { transform: scale(.2); opacity: .3 } }
+.enter-foe { animation: enterFoe .5s ease-out; }
+@keyframes enterFoe { from { transform: translateX(60%); opacity: 0 } }
+.enter-me { animation: enterMe .35s ease-out; }
+@keyframes enterMe { from { transform: translateX(-60%); opacity: 0 } }
+.lunge-me { animation: lungeMe .26s ease-in-out; }
+@keyframes lungeMe { 50% { transform: translate(12%, -8%) } }
+.lunge-foe { animation: lungeFoe .26s ease-in-out; }
+@keyframes lungeFoe { 50% { transform: translate(-12%, 8%) } }
+.hit { animation: hit .42s steps(2) 1; }
+@keyframes hit { 0%, 50% { opacity: .15 } 25%, 75%, 100% { opacity: 1 } }
+.faint { animation: faint .6s ease-in forwards; }
+@keyframes faint { to { transform: translateY(40%); opacity: 0 } }
+.evolve { animation: evolve 1.4s ease-in-out; }
+@keyframes evolve { 20%, 60% { filter: brightness(3) grayscale(1); transform: scale(1.08) } 40%, 80% { filter: none; transform: scale(.95) } }
+
+/* menu */
+#menu { display: grid; grid-template-rows: auto 1fr; }
+.menu-head { display: flex; align-items: center; gap: 6px; padding: .5em .7em; border-bottom: 2px solid var(--ink); flex-wrap: wrap; }
+.tabs { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
+.tab { border: 1.5px solid transparent; background: none; border-radius: 6px; padding: .15em .6em; cursor: pointer; }
+.tab.on { border-color: var(--ink); background: var(--paper-2); }
+#menuClose { border: 2px solid var(--ink); background: var(--paper-2); border-radius: 6px; padding: .1em .7em; cursor: pointer; }
+#menuBody { overflow: auto; padding: .7em .8em 1.2em; display: grid; gap: 10px; align-content: start; }
+.note { margin: 0; color: var(--ink-soft); }
+.empty { color: var(--ink-soft); text-align: center; margin: 2em auto; max-width: 30em; }
+.card { display: grid; grid-template-columns: minmax(70px, 22%) 1fr; gap: 12px; border: 1.5px solid var(--rule); border-radius: 8px; padding: 8px 10px; background: #fbf7ec; }
+.card-art { aspect-ratio: 1; }
+.card-body { min-width: 0; }
+.trait { font-size: .85em; margin-top: 4px; }
+.moves { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.mv { font-size: .78em; border-bottom: 3px solid var(--c); padding: 0 2px; }
+.card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+.card-actions button { border: 1.5px solid var(--ink); background: var(--paper-2); border-radius: 6px; padding: .1em .6em; cursor: pointer; font-size: .9em; }
+.card-actions button:focus-visible, .tab:focus-visible { outline: 2px solid var(--pencil); }
+.tag { font-size: .8em; border: 1.2px dashed var(--ink-soft); border-radius: 5px; padding: 0 6px; color: var(--ink-soft); }
+.log { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.log-item { display: grid; grid-template-columns: 64px 1fr; gap: 8px; border: 1.5px solid var(--rule); border-radius: 8px; padding: 6px 8px; background: #fbf7ec; align-items: start; min-width: 0; }
+.log-item p { margin: 3px 0 0; font-size: .8em; color: var(--ink-soft); }
+.log-item.unknown { opacity: .55; }
+.log-art { aspect-ratio: 1; }
+.log-art.q { display: grid; place-items: center; font-family: var(--f-display); font-size: 2.2em; color: var(--ink-soft); border: 1.5px dashed var(--rule); border-radius: 50%; }
+.num { font-family: var(--f-code); font-size: .75em; color: var(--ink-soft); }
+.bag { display: grid; gap: 8px; }
+.bag-row { display: grid; grid-template-columns: 1fr auto; border-bottom: 1.5px dashed var(--rule); padding-bottom: 6px; }
+.bag-row p { grid-column: 1 / -1; margin: 2px 0 0; font-size: .85em; color: var(--ink-soft); }
+.save { display: grid; gap: 10px; max-width: 34em; }
+.save p { margin: 0; }
+.code { font-family: var(--f-code); font-size: 1.15em; letter-spacing: .06em; word-spacing: .2em; background: #fffaf0; border: 2px dashed var(--ink); border-radius: 8px; padding: .7em .8em; line-height: 1.7; user-select: all; overflow-wrap: anywhere; }
+.small { font-size: .82em; color: var(--ink-soft); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+</style>
+
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="wsRough"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="2"/></filter>
+  <filter id="wsWash"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="3" seed="8"/><feDisplacementMap in="SourceGraphic" scale="6"/></filter>
+</svg>
+
+<div class="wrap">
+  <div class="bar">
+    <h1>Wildsketch <small>prototype · 15 animals</small></h1>
+    <button class="menu-btn" id="openMenu" type="button">Menu</button>
+  </div>
+
+  <div id="console">
+    <div id="stage">
+      <canvas id="world" aria-label="Overworld map"></canvas>
+      <div id="dialog" hidden><div id="dialogText"></div><div id="dialogOpts" class="opts" hidden></div></div>
+    </div>
+
+    <div id="pad">
+      <div class="dpad">
+        <button data-pad="up" aria-label="Up">▲</button><button data-pad="left" aria-label="Left">◀</button>
+        <button data-pad="right" aria-label="Right">▶</button><button data-pad="down" aria-label="Down">▼</button>
+      </div>
+      <div class="abtn"><button data-pad="back" aria-label="B, back">B</button><button data-pad="ok" aria-label="A, confirm">A</button></div>
+    </div>
+
+    <section id="title" class="overlay">
+      <div class="title-inner">
+        <div class="title-art"><div id="ta1"></div><div id="ta2"></div><div id="ta3"></div></div>
+        <h2>Wild<span>sketch</span></h2>
+        <p class="tag-line">Befriend wild animals and fill your field journal.</p>
+        <div id="titleOpts" class="opts"></div>
+        <div id="loadPanel" hidden>
+          <form id="loadForm" autocomplete="off">
+            <label for="codeInput">Enter your passcode</label>
+            <input id="codeInput" name="code" spellcheck="false" placeholder="ABCDE-FGHJK-...">
+            <p id="codeErr" role="alert"></p>
+            <div class="row"><button class="btn primary" type="submit">Load game</button><button class="btn" type="button" id="loadBack">Back</button></div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section id="starter" class="overlay" hidden>
+      <h3>Pick your first companion</h3>
+      <div id="starterOpts"></div>
+    </section>
+
+    <section id="battle" class="overlay" hidden>
+      <div class="field">
+        <div id="foeInfo" class="infobox"></div>
+        <div id="foeSprite" class="sprite foe"></div>
+        <div id="meSprite" class="sprite me"></div>
+        <div id="meInfo" class="infobox"></div>
+        <div id="charmFx" class="charm"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15" fill="#f0c9b9" stroke="#2b2925" stroke-width="2.5"/><path d="M8 14 L32 26 M8 26 L32 14 M20 5 V35" stroke="#c4553a" stroke-width="2.5" fill="none" stroke-linecap="round"/><circle cx="20" cy="20" r="4" fill="#2b2925"/></svg></div>
+      </div>
+      <div class="bottom"><div id="btext"></div><div id="bmenu"></div></div>
+    </section>
+
+    <section id="menu" class="overlay" hidden>
+      <div class="menu-head">
+        <div class="tabs" role="tablist">
+          <button class="tab" data-tab="team" type="button">Team</button>
+          <button class="tab" data-tab="box" type="button">Box</button>
+          <button class="tab" data-tab="log" type="button">Animal Log</button>
+          <button class="tab" data-tab="bag" type="button">Bag</button>
+          <button class="tab" data-tab="save" type="button">Save</button>
+        </div>
+        <button id="menuClose" type="button">Close</button>
+      </div>
+      <div id="menuBody"></div>
+    </section>
+
+    <div id="flash"></div>
+  </div>
+
+  <p class="hint keys"><kbd>Arrows</kbd>/<kbd>WASD</kbd> walk · <kbd>Enter</kbd>/<kbd>Z</kbd> talk and confirm · <kbd>Esc</kbd>/<kbd>X</kbd> back · <kbd>M</kbd> menu</p>
+</div>
+
+<script>
+/* ---- js/data.js ---- */
+/* Wildsketch core data: types, moves, traits, animals, encounter zones.
+   To add an animal: append an entry to CREATURES (next free id), add its
+   drawing to SKETCHES in sketches.js, and list it in a zone's table. */
+
+const TYPES = {
+  Plain:  { color: '#c9bca4' },
+  Bloom:  { color: '#8dbb62' },
+  Cinder: { color: '#ec8a55' },
+  Brook:  { color: '#6aa7dc' },
+  Crag:   { color: '#b89566' },
+  Gust:   { color: '#9fd3c7' },
+  Volt:   { color: '#efcb4a' },
+  Shade:  { color: '#9a7cc0' },
+};
+
+// attacking type -> defending type -> multiplier (missing = 1)
+const CHART = {
+  Plain:  { Crag: 0.5, Shade: 0.5 },
+  Bloom:  { Brook: 2, Crag: 2, Cinder: 0.5, Bloom: 0.5, Gust: 0.5 },
+  Cinder: { Bloom: 2, Shade: 2, Brook: 0.5, Crag: 0.5, Cinder: 0.5 },
+  Brook:  { Cinder: 2, Crag: 2, Bloom: 0.5, Brook: 0.5 },
+  Crag:   { Cinder: 2, Volt: 2, Gust: 2, Bloom: 0.5, Crag: 0.5 },
+  Gust:   { Bloom: 2, Crag: 0.5, Volt: 0.5 },
+  Volt:   { Brook: 2, Gust: 2, Crag: 0.5, Bloom: 0.5, Volt: 0.5 },
+  Shade:  { Shade: 2, Plain: 2, Cinder: 0.5 },
+};
+
+function typeMult(atkType, defTypes) {
+  return defTypes.reduce((m, t) => m * ((CHART[atkType] || {})[t] ?? 1), 1);
+}
+
+/* effect kinds: foe:atk/def/spd (stage change on target), self:atk/def/spd,
+   drain (heal fraction of damage), heal (heal fraction of max HP) */
+const MOVES = {
+  tackle:      { name: 'Tackle',        type: 'Plain',  power: 40, acc: 100 },
+  scratch:     { name: 'Scratch',       type: 'Plain',  power: 40, acc: 100 },
+  quickjab:    { name: 'Quick Jab',     type: 'Plain',  power: 30, acc: 100, priority: 1 },
+  slam:        { name: 'Body Slam',     type: 'Plain',  power: 75, acc: 90 },
+  growl:       { name: 'Growl',         type: 'Plain',  power: 0,  acc: 100, effect: { foe: 'atk', n: -1 } },
+  harden:      { name: 'Bristle',       type: 'Plain',  power: 0,  acc: 100, effect: { self: 'def', n: 1 } },
+  leafflick:   { name: 'Leaf Flick',    type: 'Bloom',  power: 40, acc: 100 },
+  sapsip:      { name: 'Sap Sip',       type: 'Bloom',  power: 45, acc: 100, effect: { drain: 0.5 } },
+  vinelash:    { name: 'Vine Lash',     type: 'Bloom',  power: 65, acc: 95 },
+  thornvolley: { name: 'Thorn Volley',  type: 'Bloom',  power: 85, acc: 85 },
+  sunsoak:     { name: 'Sun Soak',      type: 'Bloom',  power: 0,  acc: 100, effect: { heal: 0.5 } },
+  embernip:    { name: 'Ember Nip',     type: 'Cinder', power: 40, acc: 100 },
+  smolder:     { name: 'Smolder',       type: 'Cinder', power: 0,  acc: 100, effect: { foe: 'def', n: -1 } },
+  flarepounce: { name: 'Flare Pounce',  type: 'Cinder', power: 70, acc: 95 },
+  blazetail:   { name: 'Blaze Tail',    type: 'Cinder', power: 85, acc: 85 },
+  splashshot:  { name: 'Splash Shot',   type: 'Brook',  power: 40, acc: 100 },
+  undertow:    { name: 'Undertow',      type: 'Brook',  power: 70, acc: 95 },
+  tidecrash:   { name: 'Tide Crash',    type: 'Brook',  power: 85, acc: 85 },
+  pebbletoss:  { name: 'Pebble Toss',   type: 'Crag',   power: 40, acc: 95 },
+  rockslide:   { name: 'Rockslide',     type: 'Crag',   power: 70, acc: 90 },
+  digin:       { name: 'Dig In',        type: 'Crag',   power: 0,  acc: 100, effect: { self: 'def', n: 2 } },
+  gustpeck:    { name: 'Gust Peck',     type: 'Gust',   power: 40, acc: 100 },
+  galedive:    { name: 'Gale Dive',     type: 'Gust',   power: 70, acc: 95 },
+  tailwind:    { name: 'Tailwind',      type: 'Gust',   power: 0,  acc: 100, effect: { self: 'spd', n: 2 } },
+  staticzap:   { name: 'Static Zap',    type: 'Volt',   power: 40, acc: 100 },
+  jitter:      { name: 'Jitter',        type: 'Volt',   power: 0,  acc: 100, effect: { foe: 'spd', n: -1 } },
+  arcbolt:     { name: 'Arc Bolt',      type: 'Volt',   power: 75, acc: 90 },
+  nightnip:    { name: 'Night Nip',     type: 'Shade',  power: 40, acc: 100 },
+  dreadgaze:   { name: 'Dread Gaze',    type: 'Shade',  power: 0,  acc: 100, effect: { foe: 'def', n: -1 } },
+  shadowswoop: { name: 'Shadow Swoop',  type: 'Shade',  power: 70, acc: 95 },
+};
+
+const TRAITS = {
+  laststand: { name: 'Last Stand',  desc: 'Moves of its own type hit 30% harder below a third of its HP.' },
+  prickly:   { name: 'Prickly',     desc: 'Attackers that hit it take a little damage back.' },
+  thickhide: { name: 'Thick Hide',  desc: 'Takes 15% less damage.' },
+  regrow:    { name: 'Regrow',      desc: 'Recovers a little HP at the end of each turn.' },
+  keen:      { name: 'Keen Eye',    desc: 'Its moves never miss.' },
+  lucky:     { name: 'Lucky',       desc: 'Lands critical hits far more often.' },
+  sturdy:    { name: 'Sturdy',      desc: 'Survives a knockout blow from full HP with 1 HP left.' },
+  static:    { name: 'Static Coat', desc: 'Attackers that hit it may be slowed.' },
+  nimble:    { name: 'Nimble',      desc: 'Starts each battle with raised speed.' },
+  fleet:     { name: 'Fleet Foot',  desc: 'Always gets away from wild battles.' },
+};
+
+/* base: [hp, atk, def, spd]. rate: befriend rate 1-255 (higher = easier).
+   xp: base experience yield. learn: [level, moveId] pairs.
+   evolve: { to: id, lvl } */
+const CREATURES = [
+  null,
+  { id: 1, name: 'Fernhog', types: ['Bloom'], base: [45, 49, 52, 40], rate: 45, xp: 64, trait: 'laststand',
+    learn: [[1, 'tackle'], [1, 'growl'], [5, 'leafflick'], [9, 'harden'], [13, 'sapsip'], [17, 'vinelash'], [24, 'thornvolley']],
+    evolve: { to: 2, lvl: 16 }, blurb: 'A shy hedgehog that grows fern fronds instead of spines. Curls up in leaf litter.' },
+  { id: 2, name: 'Thornboar', types: ['Bloom', 'Crag'], base: [72, 82, 80, 52], rate: 45, xp: 150, trait: 'prickly',
+    learn: [[1, 'tackle'], [1, 'growl'], [5, 'leafflick'], [9, 'harden'], [13, 'sapsip'], [16, 'rockslide'], [17, 'vinelash'], [26, 'thornvolley']],
+    blurb: 'Its back is plated with mossy stone. Roots up whole hedgerows when it is in a mood.' },
+  { id: 3, name: 'Emberkit', types: ['Cinder'], base: [40, 56, 40, 62], rate: 45, xp: 64, trait: 'laststand',
+    learn: [[1, 'scratch'], [1, 'growl'], [5, 'embernip'], [9, 'quickjab'], [13, 'smolder'], [17, 'flarepounce'], [24, 'blazetail']],
+    evolve: { to: 4, lvl: 16 }, blurb: 'A fox kit whose tail tip smoulders like a coal. It warms its paws on it in winter.' },
+  { id: 4, name: 'Pyrelynx', types: ['Cinder', 'Shade'], base: [62, 90, 60, 92], rate: 45, xp: 150, trait: 'lucky',
+    learn: [[1, 'scratch'], [1, 'growl'], [5, 'embernip'], [9, 'quickjab'], [13, 'smolder'], [16, 'nightnip'], [17, 'flarepounce'], [22, 'shadowswoop'], [28, 'blazetail']],
+    blurb: 'Hunts at dusk. Only the flicker of its tail gives it away.' },
+  { id: 5, name: 'Puddlepup', types: ['Brook'], base: [50, 48, 54, 46], rate: 45, xp: 64, trait: 'laststand',
+    learn: [[1, 'tackle'], [1, 'growl'], [5, 'splashshot'], [9, 'quickjab'], [13, 'harden'], [17, 'undertow'], [24, 'tidecrash']],
+    evolve: { to: 6, lvl: 16 }, blurb: 'An otter pup that cannot pass a puddle without jumping in it.' },
+  { id: 6, name: 'Tidehound', types: ['Brook'], base: [80, 78, 76, 68], rate: 45, xp: 150, trait: 'thickhide',
+    learn: [[1, 'tackle'], [1, 'growl'], [5, 'splashshot'], [9, 'quickjab'], [13, 'harden'], [16, 'slam'], [17, 'undertow'], [26, 'tidecrash']],
+    blurb: 'Its mane rolls like surf. Fishermen say it can smell a storm a day away.' },
+  { id: 7, name: 'Twigbit', types: ['Bloom'], base: [38, 40, 36, 64], rate: 200, xp: 40, trait: 'regrow',
+    learn: [[1, 'tackle'], [3, 'leafflick'], [6, 'quickjab'], [10, 'sapsip'], [15, 'sunsoak'], [20, 'vinelash']],
+    blurb: 'A rabbit with twigs for ears. The twigs sprout new leaves every spring.' },
+  { id: 8, name: 'Pebblemole', types: ['Crag'], base: [46, 54, 64, 28], rate: 190, xp: 50, trait: 'sturdy',
+    learn: [[1, 'scratch'], [3, 'pebbletoss'], [7, 'digin'], [12, 'rockslide'], [18, 'slam']],
+    blurb: 'Collects pretty stones and stacks them on its head. Very proud of the pile.' },
+  { id: 9, name: 'Breezewing', types: ['Gust', 'Plain'], base: [40, 44, 38, 70], rate: 220, xp: 40, trait: 'keen',
+    learn: [[1, 'gustpeck'], [3, 'growl'], [6, 'quickjab'], [11, 'tailwind'], [15, 'galedive']],
+    blurb: 'A sparrow that rides the wind for hours without flapping once.' },
+  { id: 10, name: 'Buzzbolt', types: ['Volt'], base: [42, 50, 52, 58], rate: 170, xp: 52, trait: 'static',
+    learn: [[1, 'tackle'], [1, 'staticzap'], [6, 'jitter'], [11, 'quickjab'], [15, 'arcbolt']],
+    blurb: 'A beetle whose shell crackles when touched. Its hum makes hair stand on end.' },
+  { id: 11, name: 'Mistmoth', types: ['Shade', 'Gust'], base: [46, 42, 46, 62], rate: 150, xp: 58, trait: 'nimble',
+    learn: [[1, 'gustpeck'], [5, 'dreadgaze'], [8, 'nightnip'], [13, 'tailwind'], [16, 'shadowswoop']],
+    blurb: 'Leaves a trail of cold mist. The eye marks on its wings scare off owls, mostly.' },
+  { id: 12, name: 'Sloggle', types: ['Brook', 'Crag'], base: [62, 46, 74, 20], rate: 170, xp: 55, trait: 'thickhide',
+    learn: [[1, 'tackle'], [4, 'splashshot'], [7, 'harden'], [10, 'pebbletoss'], [16, 'undertow']],
+    blurb: 'A snail with a shell of river stone. Takes a week to cross a pond and enjoys every minute.' },
+  { id: 13, name: 'Ashtoad', types: ['Cinder'], base: [56, 58, 54, 40], rate: 140, xp: 60, trait: 'prickly',
+    learn: [[1, 'tackle'], [4, 'embernip'], [7, 'growl'], [11, 'smolder'], [15, 'flarepounce']],
+    blurb: 'Its warts glow like embers. Puffs smoke rings when it is pleased.' },
+  { id: 14, name: 'Hushowl', types: ['Shade', 'Gust'], base: [60, 64, 52, 54], rate: 90, xp: 75, trait: 'keen',
+    learn: [[1, 'gustpeck'], [5, 'nightnip'], [9, 'dreadgaze'], [14, 'shadowswoop'], [20, 'galedive']],
+    blurb: 'Flies so quietly that mice report it as a rumour.' },
+  { id: 15, name: 'Lumistag', types: ['Volt', 'Bloom'], base: [74, 78, 66, 84], rate: 25, xp: 160, trait: 'regrow',
+    learn: [[1, 'tackle'], [1, 'leafflick'], [1, 'staticzap'], [10, 'arcbolt'], [12, 'vinelash'], [16, 'sunsoak']],
+    blurb: 'A stag whose antlers glow at dusk. Few have seen one up close.' },
+];
+
+const STARTERS = [1, 3, 5];
+
+/* Encounter zones, keyed by the map tile that triggers them. */
+const ZONES = {
+  ',': { name: 'Ferny Path', chance: 0.12, min: 2, max: 5,
+         table: [[7, 30], [9, 30], [8, 15], [10, 15], [12, 10]] },
+  ';': { name: 'Hollow Woods', chance: 0.13, min: 5, max: 9,
+         table: [[11, 25], [13, 20], [14, 15], [10, 15], [7, 12], [8, 10], [15, 3]] },
+};
+
+const ITEMS = {
+  charm: { name: 'Charm', price: 50, desc: 'A woven charm. Throw it to befriend a weakened wild animal.' },
+  tonic: { name: 'Tonic', price: 30, desc: 'Restores 30 HP to one animal.' },
+};
+
+/* ---- stat helpers ---- */
+function sp(id) { return CREATURES[id]; }
+function statsOf(m) {
+  const b = sp(m.sp).base, L = m.lvl;
+  const s = v => Math.floor((v * 2 * L) / 100) + 5;
+  return { hp: Math.floor((b[0] * 2 * L) / 100) + L + 10, atk: s(b[1]), def: s(b[2]), spd: s(b[3]) };
+}
+function xpFor(L) { return L <= 1 ? 0 : Math.floor(0.8 * L * L * L); }
+function movesOf(m) {
+  const ids = [];
+  for (const [l, mv] of sp(m.sp).learn) if (l <= m.lvl && !ids.includes(mv)) ids.push(mv);
+  return ids.slice(-4);
+}
+function makeMon(id, lvl) {
+  const m = { sp: id, lvl, xp: xpFor(lvl), hp: 0 };
+  m.hp = statsOf(m).hp;
+  return m;
+}
+
+</script>
+<script>
+/* ---- js/sketches.js ---- */
+/* Line-art sketches for every animal, drawn on a 120 x 120 grid.
+   Helpers: B = body outline that also gets a watercolour wash,
+   p = pencil line, c = circle, eye = filled dot, frond/leaf = generated foliage. */
+
+const SK = (() => {
+  const r = n => Math.round(n * 10) / 10;
+  const p = d => `<path d="${d}"/>`;
+  const c = (x, y, rad) => `<circle cx="${x}" cy="${y}" r="${rad}"/>`;
+  const B = d => ({ wash: d, line: p(d) });
+  const eye = (x, y, rad = 2.6) => `<circle class="ink" cx="${x}" cy="${y}" r="${rad}"/>`;
+  function leaf(x, y, ang, len = 10) {
+    const a = ang * Math.PI / 180, ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len;
+    const nx = -Math.sin(a) * len * 0.35, ny = Math.cos(a) * len * 0.35;
+    const mx = (x + ex) / 2, my = (y + ey) / 2;
+    return p(`M${r(x)} ${r(y)} Q${r(mx + nx)} ${r(my + ny)} ${r(ex)} ${r(ey)} Q${r(mx - nx)} ${r(my - ny)} ${r(x)} ${r(y)}`);
+  }
+  function frond(x, y, ang, len) {
+    const a = ang * Math.PI / 180, ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len;
+    const cx = (x + ex) / 2 - Math.sin(a) * 6, cy = (y + ey) / 2 + Math.cos(a) * 6;
+    let out = p(`M${r(x)} ${r(y)} Q${r(cx)} ${r(cy)} ${r(ex)} ${r(ey)}`);
+    for (let t = 0.25; t < 0.95; t += 0.15) {
+      const px = (1 - t) * (1 - t) * x + 2 * (1 - t) * t * cx + t * t * ex;
+      const py = (1 - t) * (1 - t) * y + 2 * (1 - t) * t * cy + t * t * ey;
+      const l = 10 * (1 - t) + 3;
+      for (const s of [-1, 1]) {
+        const b = a + s * 0.9;
+        out += p(`M${r(px)} ${r(py)} l${r(Math.cos(b) * l)} ${r(Math.sin(b) * l)}`);
+      }
+    }
+    return out;
+  }
+  return { p, c, B, eye, leaf, frond };
+})();
+
+const SKETCHES = (() => {
+  const { p, c, B, eye, leaf, frond } = SK;
+  return {
+    1: [ // Fernhog
+      B('M26 100 Q22 70 50 60 Q84 52 100 78 Q106 94 98 100 Z'),
+      p('M30 82 Q16 84 9 90 Q15 98 30 98'), eye(31, 83), eye(9, 90, 2.4),
+      p('M42 70 Q40 62 48 63'), p('M46 100 v6 M86 100 v6 M40 106 h10 M80 106 h10'),
+      frond(52, 62, -100, 40), frond(68, 58, -78, 44), frond(84, 64, -50, 36),
+    ],
+    2: [ // Thornboar
+      B('M18 98 Q14 60 50 48 Q92 40 108 70 Q114 92 104 100 Z'),
+      p('M22 76 Q8 76 6 86 Q8 94 22 94'), c(10, 84, 1.4), c(10, 89, 1.4), eye(27, 70),
+      p('M14 93 Q9 82 17 79'), p('M34 58 L30 45 L43 54'),
+      p('M36 98 v8 M50 99 v7 M84 99 v7 M98 98 v8'),
+      p('M56 50 L62 38 L70 47 M72 45 L81 34 L89 47'),
+      frond(46, 52, -112, 30), frond(94, 54, -48, 32), p('M107 74 q8 -2 6 -8'),
+    ],
+    3: [ // Emberkit
+      B('M66 98 Q92 100 94 80 Q96 68 88 60 Q90 72 82 74 Q86 62 76 54 Q80 70 72 80'),
+      B('M38 68 Q30 88 34 102 L66 102 Q70 88 62 68'),
+      B('M30 52 Q30 30 50 30 Q70 30 70 52 Q70 68 50 70 Q30 68 30 52 Z'),
+      p('M34 38 L30 16 L46 31'), p('M66 38 L70 16 L54 31'), p('M35 30 L33 23 M65 30 L67 23'),
+      eye(42, 50), eye(58, 50), eye(50, 58, 2), p('M46 62 q4 4 8 0'),
+      p('M38 58 l-11 -2 M38 61 l-11 2 M62 58 l11 -2 M62 61 l11 2'),
+      p('M42 102 v-6 M58 102 v-6'), p('M84 88 q4 -6 0 -12'),
+    ],
+    4: [ // Pyrelynx
+      B('M104 64 Q118 56 112 40 Q108 52 100 58 Z'),
+      B('M34 70 Q40 58 70 58 Q96 58 100 72 Q102 84 94 86 L40 86 Q32 82 34 70 Z'),
+      B('M18 56 Q16 40 30 38 Q44 38 46 54 Q44 66 30 68 Q20 66 18 56 Z'),
+      p('M22 42 L18 24 L28 39 M38 40 L42 22 L44 42 M18 24 l-2 -6 M42 22 l1 -6'),
+      eye(26, 52), eye(38, 52), eye(32, 59, 1.6),
+      p('M18 60 l-6 4 M20 64 l-4 6 M44 60 l6 4'),
+      p('M44 86 v18 M56 86 v18 M82 86 v18 M94 84 v20 M41 104 h7 M53 104 h7 M79 104 h7 M91 104 h7'),
+      p('M60 62 q-3 8 0 14 M72 61 q-3 8 0 14 M84 62 q-3 8 0 12'), p('M100 70 Q112 60 108 46'),
+    ],
+    5: [ // Puddlepup
+      B('M40 54 Q32 78 40 100 L70 100 Q78 78 70 54'),
+      B('M34 40 Q34 18 55 18 Q76 18 76 40 Q76 56 55 58 Q34 56 34 40 Z'),
+      c(38, 22, 5), c(72, 22, 5), eye(46, 36), eye(64, 36), eye(55, 44, 3),
+      p('M50 49 q5 4 10 0'), p('M44 46 l-11 0 M66 46 l11 0'),
+      p('M48 66 Q46 82 50 96 M62 66 Q64 82 60 96'), p('M44 66 q6 8 10 6 M66 66 q-6 8 -10 6'),
+      p('M70 96 Q92 100 98 88 Q92 92 76 90'),
+      p('M18 30 q-4 6 0 8 q4 -2 0 -8 M96 50 q-4 6 0 8 q4 -2 0 -8'),
+    ],
+    6: [ // Tidehound
+      B('M30 62 Q34 50 64 50 Q96 50 100 66 Q102 80 94 84 L38 84 Q28 78 30 62 Z'),
+      B('M10 48 Q8 30 26 28 Q40 28 42 44 Q42 56 30 60 L12 58 Q8 54 10 48 Z'),
+      eye(9, 50, 2.4), eye(26, 40), p('M30 30 Q40 22 40 36'), p('M10 56 h10'),
+      p('M40 36 q6 -10 12 0 q6 -10 12 0 q6 -10 12 2 M42 50 q6 -8 12 0 q6 -8 12 0'),
+      p('M42 84 v20 M54 84 v20 M82 84 v20 M94 82 v22'), p('M100 64 Q114 56 112 44 q-6 6 -10 4'),
+      p('M4 108 q8 -5 16 0 q8 5 16 0 q8 -5 16 0'),
+    ],
+    7: [ // Twigbit
+      B('M44 100 Q30 98 32 80 Q34 62 56 60 Q80 60 84 82 Q86 100 70 102 Z'),
+      B('M22 58 Q20 42 36 40 Q50 40 52 54 Q52 68 38 70 Q24 70 22 58 Z'),
+      p('M34 41 L28 14 M30 24 l-7 -4 M31 31 l6 -4 M44 41 L50 12 M48 22 l7 -3 M47 30 l-6 -4'),
+      leaf(28, 14, -115, 11), leaf(50, 12, -65, 11), leaf(23, 20, -150, 8),
+      eye(32, 53), eye(23, 58, 1.8), p('M24 62 l-9 2 M24 60 l-9 -2'),
+      c(87, 86, 6), p('M40 101 h-10 M66 102 h-8'),
+    ],
+    8: [ // Pebblemole
+      B('M10 104 Q20 82 40 86 Q60 76 80 86 Q100 82 110 104 Z'),
+      B('M34 90 Q30 52 60 48 Q90 52 86 90'),
+      p('M54 66 Q60 60 66 66 Q66 74 60 76 Q54 74 54 66 Z'), eye(60, 72, 2.6),
+      eye(47, 61, 1.8), eye(73, 61, 1.8),
+      p('M34 84 l-8 -2 M34 86 l-8 2 M34 88 l-6 5 M86 84 l8 -2 M86 86 l8 2 M86 88 l6 5'),
+      c(24, 97, 3), c(95, 98, 4), c(45, 95, 2),
+      p('M50 50 l4 -7 l7 1 l1 6 M62 46 l3 -5 l6 2 l-1 5'),
+    ],
+    9: [ // Breezewing
+      B('M28 66 Q30 46 50 44 Q76 44 88 62 Q94 76 80 82 Q56 90 38 82 Q28 76 28 66 Z'),
+      p('M30 58 L17 62 L30 65'), eye(38, 56),
+      p('M52 60 Q70 54 88 66 Q76 72 58 72 Z'), p('M62 66 l8 4 M70 64 l8 4'),
+      p('M86 70 L108 62 L104 72 L110 78 L88 78'),
+      p('M50 86 v12 l-5 4 M50 98 l5 4 M62 86 v12 l-5 4 M62 98 l5 4'),
+      p('M6 30 q10 -6 20 0 q10 6 20 0 M70 24 q8 -5 16 0 q8 5 16 0'),
+    ],
+    10: [ // Buzzbolt
+      B('M30 68 Q30 40 60 40 Q90 40 90 68 Q90 96 60 98 Q30 96 30 68 Z'),
+      B('M46 40 Q46 26 60 26 Q74 26 74 40'),
+      p('M60 44 V97'), eye(54, 34), eye(66, 34),
+      p('M54 27 Q48 14 40 12 M66 27 Q72 14 80 12 M40 12 l-4 -1 l3 -4 l-5 -1 M80 12 l4 -1 l-3 -4 l5 -1'),
+      p('M32 58 l-12 -6 M30 70 l-14 0 M32 82 l-12 6 M88 58 l12 -6 M90 70 l14 0 M88 82 l12 6'),
+      p('M44 54 l8 8 l-6 4 l10 10 M76 54 l-8 8 l6 4 l-10 10'),
+    ],
+    11: [ // Mistmoth
+      B('M58 56 Q30 20 12 36 Q6 60 34 66 Q14 80 24 96 Q44 100 58 70 Z'),
+      B('M62 56 Q90 20 108 36 Q114 60 86 66 Q106 80 96 96 Q76 100 62 70 Z'),
+      p('M55 50 Q60 42 65 50 L63 88 Q60 94 57 88 Z'), c(60, 44, 6),
+      eye(57.5, 44, 1.6), eye(62.5, 44, 1.6),
+      p('M57 39 Q48 24 40 22 M63 39 Q72 24 80 22 M48 28 l-3 -4 M44 25 l-2 -4 M72 28 l3 -4 M76 25 l2 -4'),
+      c(30, 46, 6), c(90, 46, 6), eye(30, 46, 2), eye(90, 46, 2), c(36, 84, 4), c(84, 84, 4),
+      p('M8 108 q10 -6 20 0 q10 6 20 0 q10 -6 20 0 q10 6 20 0 q10 -6 20 0'),
+    ],
+    12: [ // Sloggle
+      B('M14 96 Q14 84 26 82 Q34 82 40 92 L100 96 Q104 102 96 104 L18 104 Q12 102 14 96 Z'),
+      B('M48 92 Q36 60 64 46 Q92 40 98 68 Q100 90 80 94 Z'),
+      p('M72 70 q-6 -8 2 -12 q12 -2 10 10 q-2 12 -16 10 q-14 -4 -10 -20'),
+      p('M22 84 Q20 64 30 60 Q38 62 38 86'),
+      p('M26 62 L20 44 M33 61 L36 42'), c(20, 41, 3.4), c(36, 39, 3.4), eye(20, 41, 1.4), eye(36, 39, 1.4),
+      p('M27 72 q4 3 8 0'), p('M60 50 l4 -6 l5 4 M86 52 l3 -5 l5 3'), p('M104 94 q4 4 0 8'),
+    ],
+    13: [ // Ashtoad
+      B('M20 96 Q14 62 40 54 Q60 48 80 54 Q106 62 100 96 Q60 106 20 96 Z'),
+      c(40, 52, 9), c(80, 52, 9), eye(40, 52, 3), eye(80, 52, 3),
+      p('M34 74 Q60 86 86 74'), c(30, 84, 2), c(90, 84, 2), c(56, 94, 2), c(72, 90, 1.5), c(46, 64, 1.5),
+      p('M24 92 q-10 6 -12 12 h14 M96 92 q10 6 12 12 h-14'),
+      p('M58 40 q-6 -8 0 -14 q6 -6 0 -14 M66 38 q6 -6 0 -12'),
+    ],
+    14: [ // Hushowl
+      B('M30 56 Q28 30 60 26 Q92 30 90 56 Q94 92 60 100 Q26 92 30 56 Z'),
+      p('M36 34 L30 14 L46 30 M84 34 L90 14 L74 30'),
+      p('M38 52 Q38 36 58 40 Q60 50 58 58 Q44 66 38 52 Z M82 52 Q82 36 62 40 Q60 50 62 58 Q76 66 82 52 Z'),
+      eye(48, 50, 4), eye(72, 50, 4), p('M57 58 L60 66 L63 58'),
+      p('M32 60 Q22 78 34 94 M88 60 Q98 78 86 94'),
+      p('M50 76 q3 3 6 0 M64 76 q3 3 6 0 M56 86 q3 3 6 0'),
+      p('M50 100 l-4 6 M50 100 v6 M50 100 l4 6 M70 100 l-4 6 M70 100 v6 M70 100 l4 6'),
+      p('M8 106 H112'), p('M104 6 a10 10 0 1 0 0 20 a7 7 0 1 1 0 -20'),
+    ],
+    15: [ // Lumistag
+      B('M40 64 Q44 54 72 54 Q96 54 98 68 Q98 80 90 82 L46 82 Q38 78 40 64 Z'),
+      B('M44 62 L34 36 Q30 28 22 30 L12 36 Q10 42 18 42 L30 44 L40 66 Z'),
+      eye(23, 35), eye(12, 38, 1.6), p('M30 30 L41 24 L34 34'),
+      p('M26 29 L22 10 M23 16 L14 10 M24 21 L30 13 M31 28 L37 8 M35 14 L45 8 M35 19 L28 12'),
+      p('M14 3 v8 M10 7 h8 M46 2 v8 M42 6 h8 M30 6 v5 M27.5 8.5 h5'),
+      p('M48 82 v24 M58 82 v24 M84 82 v24 M93 80 v26'),
+      c(66, 62, 2), c(76, 60, 2), c(85, 66, 2), c(70, 70, 1.6), p('M98 62 l6 -4'),
+      leaf(44, 106, -150, 9), leaf(62, 106, -30, 9), leaf(90, 106, -140, 9),
+    ],
+  };
+})();
+
+/* Render an animal as an <svg> string. opts.silhouette draws an unknown shape. */
+function sketchSVG(id, opts = {}) {
+  const parts = SKETCHES[id] || [];
+  const s = CREATURES[id];
+  const color = opts.silhouette ? '#8a8577' : TYPES[s.types[0]].color;
+  const color2 = s.types[1] ? TYPES[s.types[1]].color : color;
+  let wash = '', lines = '';
+  parts.forEach((part, i) => {
+    if (typeof part === 'string') { lines += part; return; }
+    const col = (i % 2 && !opts.silhouette) ? color2 : color;
+    wash += `<path d="${part.wash}" fill="${col}" transform="translate(2.5 2)"/>`;
+    lines += part.line;
+  });
+  const flip = opts.flip ? ' transform="translate(120 0) scale(-1 1)"' : '';
+  const ink = opts.silhouette ? '#6f6a5f' : '#2b2925';
+  return `<svg class="sketch${opts.silhouette ? ' silhouette' : ''}" viewBox="-4 -4 128 128" aria-label="${opts.silhouette ? 'Unknown animal' : s.name}" role="img">` +
+    `<g${flip}>` +
+    `<g class="wash" filter="url(#wsWash)" opacity="${opts.silhouette ? 0.5 : 0.55}">${wash}</g>` +
+    `<g filter="url(#wsRough)" fill="none" stroke="${ink}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${lines}</g>` +
+    `<g fill="none" stroke="${ink}" stroke-width="1" stroke-linecap="round" opacity="0.35" transform="translate(0.9 -0.7)">${lines}</g>` +
+    `</g></svg>`;
+}
+
+</script>
+<script>
+/* ---- js/map.js ---- */
+/* World map. One character per tile.
+   T tree  . ground  = path  , tall grass (Ferny Path)  ; tall grass (Hollow Woods)
+   ~ water  f flowers  w fence  h house  R Rest Hut door  M Market door  H home door  s sign */
+const MAP = [
+  'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+  'TTT;;;;TTTT;;;;;;TTTTT;;;;;TTT',
+  'TT;;;;;;TT;;;;;;;;TT;;;;;;;;TT',
+  'TT;;;TT;;;;;TTT;;;;;;;TTT;;;TT',
+  'TT;;TTTT;;;;TTTTT;;;;;TT;;;;TT',
+  'TT;;;TT;;.......;;;;;;;;;;;TTT',
+  'TTT;;;;;;..s....;;TTTT;;;;;TTT',
+  'TTTT;;;;;.......;;TTTT;;;;TTTT',
+  'TTTTT;;;;;;..;;;;;;;;;;;;;TTTT',
+  'TTTTTT;;;;;..;;;TTT;;;;;;TTTTT',
+  'TTTTTTTTT;;..;;TTTTTT;;;TTTTTT',
+  'TTTTTTTTTTT==TTTTTTTTTTTTTTTTT',
+  'TTTTTTTTTTT==TTTTTTTTTTTTTTTTT',
+  'TTTTTTTTTTT==TTTTTTTTTTTTTTTTT',
+  'TTTTTTT....==.....TTTTTTTTTTTT',
+  'TTTTT......==......,,,,,TTTTTT',
+  'TTTT,,,,...==.....,,,,,,,TTTTT',
+  'TTT,,,,,,..==....,,,,,,,,,TTTT',
+  'TTT,,,,,,..==.....,,,,,,,,TTTT',
+  'TTTT,,,,...==......,,,,,,TTTTT',
+  'TTTTT......====......ff..TTTTT',
+  'TTTT~~~~......==........TTTTTT',
+  'TTT~~~~~~,,...==.,,,,,..TTTTTT',
+  'TTT~~~~~~,,,..==,,,,,,,,.TTTTT',
+  'TTTT~~~~,,,,..==,,,,,,,,.TTTTT',
+  'TTTTT,,,,,,...==.,,,,,,..TTTTT',
+  'TTTTTT........==.s......TTTTTT',
+  'TTTTTTff......==........TTTTTT',
+  'TTTTTTTT......==.....TTTTTTTTT',
+  'TTTTTTTTTT....==..TTTTTTTTTTTT',
+  'TTTTTTTTTTTT..==.TTTTTTTTTTTTT',
+  'TTTTTTTTTTTT..==.TTTTTTTTTTTTT',
+  'TTTTTwwwwwww..==.wwwwwwwwwTTTT',
+  'TT............==...........TTT',
+  'TT.hhhh.......==...hhhhh...TTT',
+  'TT.hhhh.......==...hhhhh...TTT',
+  'TT.hRhh.......==...hhMhh...TTT',
+  'TT..=.........==.....=.....TTT',
+  'TT..======================.TTT',
+  'TT.ff.........==s.......ff.TTT',
+  'TT.ff..hhhh...==........ff.TTT',
+  'TT.....hhhh...==..~~~~.....TTT',
+  'TT.....hHhh...==..~~~~.....TTT',
+  'TT......=======...ff.......TTT',
+  'TT.........................TTT',
+  'TTTTTTTTTTTTTTTTTTTTTTTTTTTTTT',
+];
+const MAP_W = MAP[0].length, MAP_H = MAP.length;
+const BLOCKING = new Set(['T', '~', 'w', 'h', 's']);
+const START_POS = { x: 8, y: 43 };
+const REST_POS = { x: 4, y: 37 };
+
+const SIGNS = {
+  '11,6': 'Hollow Woods. Locals say a stag with glowing antlers walks here at dusk.',
+  '17,26': 'North: Hollow Woods. South: Bramblewick. Mind the tall grass, it is full of animals.',
+  '16,39': 'Bramblewick. Rest Hut to the west, Market to the east, Ferny Path to the north.',
+};
+
+/* NPCs. dir: which way they face. battle: trainer team as [id, level] pairs. */
+const NPCS = [
+  { id: 'wren', x: 6, y: 39, dir: 'down', color: '#7a6a9e', name: 'Old Wren',
+    talk: ['The Rest Hut by the pond heals your animals for free.', 'The Market sells Charms for befriending and Tonics for healing.'] },
+  { id: 'mira', x: 20, y: 43, dir: 'left', color: '#c46a5a', name: 'Mira',
+    talk: ['Wild animals are easier to befriend when they are worn out.', 'Knock their HP down first, then throw a Charm!'] },
+  { id: 'tam', x: 20, y: 20, dir: 'left', color: '#4f7d5a', name: 'Ranger Tam', flag: 0,
+    talk: ['You there! Let us see how well you know your animals.'],
+    after: ['Good battle. Up north the woods get rougher. Carry Tonics.'],
+    battle: [[9, 5], [8, 6]], reward: 150 },
+  { id: 'fen', x: 13, y: 6, dir: 'down', color: '#5b7fa8', name: 'Fen',
+    talk: ['I have waited here three nights for the glowing stag.', 'They are very rare and hard to befriend. Wear it down first.'] },
+];
+
+</script>
+<script>
+/* ---- js/save.js ---- */
+/* Passcode save. The whole game state is packed into bytes, scrambled,
+   protected with a CRC-16 checksum and written in an easy-to-type
+   32-letter alphabet (no 0/O or 1/I), grouped in fives.
+
+   Layout (version 1):
+   ver | x | y | dir+flags | coins(2) | charms | tonics |
+   partyN | party[ sp, lvl, hp%, xp% ]... | boxN | box[...]... |
+   dexBytes | seen bits | caught bits | crc(2)                         */
+
+const Passcode = (() => {
+  const ALPHA = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const VERSION = 1;
+  const DIRS = ['up', 'down', 'left', 'right'];
+
+  function crc16(bytes) {
+    let c = 0xffff;
+    for (const b of bytes) {
+      c ^= b << 8;
+      for (let i = 0; i < 8; i++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xffff : (c << 1) & 0xffff;
+    }
+    return c;
+  }
+  const scramble = bytes => bytes.map((b, i) => b ^ ((i * 73 + 41) & 255));
+
+  function packMon(m) {
+    const st = statsOf(m);
+    const lo = xpFor(m.lvl), hi = xpFor(m.lvl + 1);
+    const xpPct = Math.max(0, Math.min(255, Math.floor(((m.xp - lo) / Math.max(1, hi - lo)) * 255)));
+    return [m.sp, m.lvl, Math.round((m.hp / st.hp) * 255), xpPct];
+  }
+  function unpackMon(a) {
+    const [id, lvl, hpB, xpB] = a;
+    if (!CREATURES[id] || lvl < 1 || lvl > 100) throw new Error('bad animal');
+    const m = makeMon(id, lvl);
+    const lo = xpFor(lvl), hi = xpFor(lvl + 1);
+    m.xp = lo + Math.floor((xpB / 255) * (hi - lo));
+    if (m.xp >= hi) m.xp = hi - 1;
+    m.hp = Math.round((hpB / 255) * statsOf(m).hp);
+    return m;
+  }
+
+  function encode(G) {
+    const dexBytes = Math.ceil((CREATURES.length - 1) / 8);
+    const bits = set => {
+      const out = new Array(dexBytes).fill(0);
+      for (const id of set) out[(id - 1) >> 3] |= 1 << ((id - 1) & 7);
+      return out;
+    };
+    const b = [VERSION, G.x, G.y, DIRS.indexOf(G.dir) | (G.flags << 2),
+      (G.coins >> 8) & 255, G.coins & 255, Math.min(255, G.items.charm), Math.min(255, G.items.tonic),
+      G.party.length, ...G.party.flatMap(packMon),
+      G.box.length, ...G.box.flatMap(packMon),
+      dexBytes, ...bits(G.seen), ...bits(G.caught)];
+    const crc = crc16(b);
+    b.push(crc >> 8, crc & 255);
+    return toText(scramble(b));
+  }
+
+  function toText(bytes) {
+    let bitsStr = bytes.map(x => x.toString(2).padStart(8, '0')).join('');
+    while (bitsStr.length % 5) bitsStr += '0';
+    let s = '';
+    for (let i = 0; i < bitsStr.length; i += 5) s += ALPHA[parseInt(bitsStr.slice(i, i + 5), 2)];
+    return s.match(/.{1,5}/g).join('-');
+  }
+  function fromText(text) {
+    const clean = text.toUpperCase().replace(/O/g, '0').replace(/I/g, '1').replace(/[^2-9A-Z]/g, '');
+    let bitsStr = '';
+    for (const ch of clean) {
+      const v = ALPHA.indexOf(ch);
+      if (v < 0) throw new Error('bad letter');
+      bitsStr += v.toString(2).padStart(5, '0');
+    }
+    const out = [];
+    for (let i = 0; i + 8 <= bitsStr.length; i += 8) out.push(parseInt(bitsStr.slice(i, i + 8), 2));
+    return out;
+  }
+
+  /* Returns a state object, or throws with a message the player can act on. */
+  function decode(text) {
+    let b;
+    try { b = scramble(fromText(text)); } catch (e) { throw new Error('That code has a letter that is not used in passcodes.'); }
+    if (b.length < 14) throw new Error('That code is too short. Check you copied every group.');
+    const err = () => { throw new Error('That code does not check out. Look for a mistyped letter.'); };
+    // trailing padding may add a zero byte; find the length where the CRC matches
+    let n = -1;
+    for (let len = b.length; len >= b.length - 1 && len >= 14; len--) {
+      const body = b.slice(0, len - 2);
+      if (crc16(body) === ((b[len - 2] << 8) | b[len - 1])) { n = len - 2; break; }
+    }
+    if (n < 0) err();
+    b = b.slice(0, n);
+    let i = 0;
+    const next = () => { if (i >= b.length) err(); return b[i++]; };
+    if (next() !== VERSION) throw new Error('That code is from a different version of the game.');
+    const G = {};
+    G.x = next(); G.y = next();
+    const df = next(); G.dir = DIRS[df & 3]; G.flags = df >> 2;
+    G.coins = (next() << 8) | next();
+    G.items = { charm: next(), tonic: next() };
+    const readMons = () => { const k = next(), arr = []; for (let j = 0; j < k; j++) arr.push(unpackMon([next(), next(), next(), next()])); return arr; };
+    try { G.party = readMons(); G.box = readMons(); } catch (e) { err(); }
+    const dexBytes = next();
+    const readBits = () => { const s = new Set(); for (let j = 0; j < dexBytes; j++) { const v = next(); for (let k = 0; k < 8; k++) if (v & (1 << k)) s.add(j * 8 + k + 1); } return s; };
+    G.seen = readBits(); G.caught = readBits();
+    if (!G.party.length || G.x >= MAP_W || G.y >= MAP_H) err();
+    return G;
+  }
+
+  return { encode, decode };
+})();
+
+</script>
+<script>
+  if (navigator.maxTouchPoints > 0 || 'ontouchstart' in window) document.documentElement.classList.add('touch');
+  document.getElementById('ta1').innerHTML = sketchSVG(3);
+  document.getElementById('ta2').innerHTML = sketchSVG(15);
+  document.getElementById('ta3').innerHTML = sketchSVG(5);
+</script>
+<script>
+/* ---- js/game.js ---- */
+/* Wildsketch game: input, overworld, dialogs, battles, menus. */
+(() => {
+  const TILE = 32, VW = 15, VH = 11, STEP_MS = 165, DPR = 2;
+  const $ = id => document.getElementById(id);
+  const canvas = $('world'), ctx = canvas.getContext('2d');
+  canvas.width = VW * TILE * DPR; canvas.height = VH * TILE * DPR;
+
+  let G = null;            // game state (see newGame)
+  let mode = 'title';      // title | world | battle | menu
+  let busy = false;        // world paused for dialog/battle
+  const P = { x: 0, y: 0, moving: false, t: 0, fx: 0, fy: 0, step: 0 };
+
+  /* ------------------------------------------------------------ input */
+  const heldOrder = [];
+  let handler = null, lockUntil = 0;
+  function setHandler(h) { handler = h; lockUntil = performance.now() + 140; }
+  function press(k) { if (performance.now() < lockUntil) return; if (handler) handler(k); }
+  const KEYMAP = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+    w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right',
+    Enter: 'ok', ' ': 'ok', z: 'ok', Z: 'ok', Escape: 'back', x: 'back', X: 'back', Backspace: 'back', m: 'menu', M: 'menu' };
+  const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  addEventListener('keydown', e => {
+    if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    const k = KEYMAP[e.key]; if (!k) return;
+    e.preventDefault();
+    if (DIRS[k] && !heldOrder.includes(k)) heldOrder.push(k);
+    if (e.repeat && !DIRS[k]) return;
+    press(k);
+  });
+  addEventListener('keyup', e => { const k = KEYMAP[e.key]; const i = heldOrder.indexOf(k); if (i >= 0) heldOrder.splice(i, 1); });
+  addEventListener('blur', () => { heldOrder.length = 0; });
+  document.querySelectorAll('[data-pad]').forEach(btn => {
+    const k = btn.dataset.pad;
+    const up = () => { const i = heldOrder.indexOf(k); if (i >= 0) heldOrder.splice(i, 1); btn.classList.remove('down'); };
+    btn.addEventListener('pointerdown', e => {
+      e.preventDefault(); btn.classList.add('down');
+      if (DIRS[k] && !heldOrder.includes(k)) heldOrder.push(k);
+      lockUntil = 0; press(k);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, up));
+  });
+
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+  /* ------------------------------------------------------------ UI helpers */
+  // Typewriter text in `el`; resolves when the player confirms.
+  function say(el, text) {
+    return new Promise(resolve => {
+      el.innerHTML = '';
+      const span = document.createElement('span'), more = document.createElement('i');
+      more.className = 'more'; more.textContent = '▼';
+      el.append(span, more);
+      let i = 0, done = false;
+      const tick = setInterval(() => { i += 2; span.textContent = text.slice(0, i); if (i >= text.length) finish(); }, 22);
+      function finish() { clearInterval(tick); span.textContent = text; done = true; more.classList.add('on'); }
+      const prev = handler;
+      const go = () => { if (!done) { finish(); return; } el.onclick = null; setHandler(prev); resolve(); };
+      setHandler(k => { if (k === 'ok' || k === 'back') go(); });
+      el.onclick = go;
+    });
+  }
+
+  // Render buttons into `el`; arrow keys move, ok picks, back cancels. Resolves to value or null.
+  const BACK = { back: true };
+  function choose(el, items, { cols = 1, cancel = true, start = 0, backButton = cancel } = {}) {
+    // Every cancellable menu gets a visible Back option so touch players can always leave it.
+    if (cancel && backButton) items = [...items, { label: '◂ Back', value: BACK, cls: 'back-opt' }];
+    return new Promise(resolve => {
+      el.innerHTML = '';
+      el.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+      const btns = items.map((it, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'opt' + (it.cls ? ' ' + it.cls : '');
+        b.innerHTML = `<span class="opt-l">${it.label}</span>${it.sub ? `<span class="opt-s">${it.sub}</span>` : ''}`;
+        if (it.disabled) b.classList.add('dim');
+        b.addEventListener('click', () => pick(idx));
+        b.addEventListener('pointerenter', () => setSel(idx));
+        el.appendChild(b); return b;
+      });
+      let sel = Math.min(start, items.length - 1);
+      function setSel(i) { sel = i; btns.forEach((b, j) => b.classList.toggle('sel', j === i)); }
+      setSel(sel);
+      const prev = handler;
+      function done(v) { setHandler(prev); el.innerHTML = ''; resolve(v); }
+      function pick(i) { if (items[i].disabled && !items[i].allowDisabled) { setSel(i); return; } const v = items[i].value ?? i; done(v === BACK ? null : v); }
+      setHandler(k => {
+        const n = items.length;
+        if (k === 'up') setSel((sel - cols + n) % n);
+        else if (k === 'down') setSel((sel + cols) % n);
+        else if (k === 'left') setSel((sel - 1 + n) % n);
+        else if (k === 'right') setSel((sel + 1) % n);
+        else if (k === 'ok') pick(sel);
+        else if (k === 'back' && cancel) done(null);
+      });
+    });
+  }
+
+  const typeChips = types => types.map(t => `<span class="chip" style="--c:${TYPES[t].color}">${t}</span>`).join('');
+  function hpColor(f) { return f > 0.5 ? 'var(--hp-good)' : f > 0.2 ? 'var(--hp-mid)' : 'var(--hp-low)'; }
+  function hpBar(m, cls = '') {
+    const f = m.hp / statsOf(m).hp;
+    return `<span class="hp ${cls}"><span class="hp-l">HP</span><span class="hp-track"><span class="hp-fill" style="width:${f * 100}%;background:${hpColor(f)}"></span></span></span>`;
+  }
+
+  /* ------------------------------------------------------------ world dialog */
+  const dlg = $('dialog'), dlgText = $('dialogText'), dlgOpts = $('dialogOpts');
+  async function talk(lines, speaker) {
+    dlg.hidden = false;
+    for (const line of lines) await say(dlgText, speaker ? `${speaker}: ${line}` : line);
+    dlg.hidden = true;
+  }
+  async function ask(question, items) {
+    dlg.hidden = false; dlgText.textContent = question; dlgOpts.hidden = false;
+    const v = await choose(dlgOpts, items, { cols: Math.min(items.length, 3), backButton: false });
+    dlgOpts.hidden = true; dlg.hidden = true;
+    return v;
+  }
+
+  /* ------------------------------------------------------------ world art */
+  const hash = (x, y, k = 0) => { let h = (x * 374761393 + y * 668265263 + k * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const INK = '#2b2925';
+  function wobble(c, pts, close, seed) {
+    c.beginPath();
+    pts.forEach(([x, y], i) => { const jx = (hash(x | 0, y | 0, seed) - 0.5) * 1.6, jy = (hash(y | 0, x | 0, seed + 1) - 0.5) * 1.6; i ? c.lineTo(x + jx, y + jy) : c.moveTo(x + jx, y + jy); });
+    if (close) c.closePath();
+  }
+  function blob(c, cx, cy, r, seed, n = 14) {
+    const pts = [];
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, rr = r * (0.88 + hash(i, seed, 7) * 0.2); pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]); }
+    c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath();
+  }
+
+  const mapCanvas = document.createElement('canvas');
+  function renderMap() {
+    mapCanvas.width = MAP_W * TILE * DPR; mapCanvas.height = MAP_H * TILE * DPR;
+    const c = mapCanvas.getContext('2d');
+    c.scale(DPR, DPR); c.lineCap = 'round'; c.lineJoin = 'round';
+    c.fillStyle = '#f3ecdc'; c.fillRect(0, 0, MAP_W * TILE, MAP_H * TILE);
+    const T = (x, y) => (MAP[y] || '')[x];
+    // ground layers
+    for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
+      const t = T(x, y), X = x * TILE, Y = y * TILE;
+      if (t === '=') { c.fillStyle = '#e6d7b4'; c.fillRect(X, Y, TILE, TILE); for (let k = 0; k < 3; k++) { c.fillStyle = 'rgba(120,95,60,0.35)'; c.fillRect(X + hash(x, y, k) * TILE, Y + hash(y, x, k) * TILE, 2, 2); } }
+      if (t === ',' || t === ';') {
+        c.fillStyle = t === ',' ? '#d2e0b0' : '#b1c899'; c.fillRect(X, Y, TILE, TILE);
+        c.strokeStyle = t === ',' ? '#557a32' : '#35552a'; c.lineWidth = 1.4;
+        for (let k = 0; k < 4; k++) {
+          const gx = X + 4 + hash(x, y, k) * 22, gy = Y + 10 + hash(y, x, k + 9) * 18;
+          c.beginPath(); c.moveTo(gx - 4, gy - 7); c.lineTo(gx, gy); c.lineTo(gx + 1, gy - 9); c.moveTo(gx, gy); c.lineTo(gx + 5, gy - 6); c.stroke();
+        }
+      }
+      if (t === '~') {
+        c.fillStyle = '#b3cfe5'; c.fillRect(X, Y, TILE, TILE);
+        c.strokeStyle = 'rgba(40,80,120,0.6)'; c.lineWidth = 1.3;
+        const wy = Y + 10 + hash(x, y, 4) * 14, wx = X + 4 + hash(x, y, 5) * 8;
+        c.beginPath(); c.moveTo(wx, wy); c.quadraticCurveTo(wx + 4, wy - 4, wx + 8, wy); c.quadraticCurveTo(wx + 12, wy + 4, wx + 16, wy); c.stroke();
+      }
+      if (t === '.' && hash(x, y, 11) < 0.25) { c.strokeStyle = 'rgba(60,80,40,0.45)'; c.lineWidth = 1; const gx = X + hash(x, y, 1) * 26 + 3, gy = Y + hash(x, y, 2) * 22 + 8; c.beginPath(); c.moveTo(gx - 3, gy - 4); c.lineTo(gx, gy); c.lineTo(gx + 3, gy - 5); c.stroke(); }
+      if (t === 'f') {
+        for (let k = 0; k < 4; k++) {
+          const fx = X + 6 + hash(x, y, k) * 20, fy = Y + 6 + hash(y, x, k) * 20;
+          c.fillStyle = ['#e7a0a8', '#f0cf5a', '#c7a0e0', '#f3f0e8'][(x + y + k) % 4];
+          for (let p = 0; p < 5; p++) { const a = p * 1.256; c.beginPath(); c.arc(fx + Math.cos(a) * 3, fy + Math.sin(a) * 3, 2.4, 0, 7); c.fill(); }
+          c.fillStyle = '#c58a2c'; c.beginPath(); c.arc(fx, fy, 1.5, 0, 7); c.fill();
+        }
+      }
+    }
+    // paper grain over everything on the ground
+    for (let i = 0; i < 2600; i++) { c.fillStyle = `rgba(90,70,40,${0.04 + hash(i, 3) * 0.05})`; c.fillRect(hash(i, 1) * MAP_W * TILE, hash(i, 2) * MAP_H * TILE, 1.2, 1.2); }
+    // water outline
+    c.strokeStyle = 'rgba(40,70,110,0.7)'; c.lineWidth = 1.6;
+    for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) if (T(x, y) === '~') {
+      const X = x * TILE, Y = y * TILE;
+      [[0, -1, X, Y, X + TILE, Y], [0, 1, X, Y + TILE, X + TILE, Y + TILE], [-1, 0, X, Y, X, Y + TILE], [1, 0, X + TILE, Y, X + TILE, Y + TILE]].forEach(([dx, dy, a, b, cc, d]) => {
+        if (T(x + dx, y + dy) !== '~') { wobble(c, [[a, b], [(a + cc) / 2, (b + d) / 2], [cc, d]], false, x * 7 + y); c.stroke(); }
+      });
+    }
+    // houses
+    const seen = new Set();
+    for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
+      if (!'hRMH'.includes(T(x, y)) || seen.has(x + ',' + y)) continue;
+      let w = 0; while ('hRMH'.includes(T(x + w, y))) w++;
+      let h = 0; while ('hRMH'.includes(T(x, y + h))) h++;
+      let door = null, kind = 'h';
+      for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) { seen.add(xx + ',' + yy); if ('RMH'.includes(T(xx, yy))) { door = [xx, yy]; kind = T(xx, yy); } }
+      drawHouse(c, x * TILE, y * TILE, w * TILE, h * TILE, door, kind);
+    }
+    // fences, signs
+    for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) {
+      const t = T(x, y), X = x * TILE, Y = y * TILE;
+      c.strokeStyle = INK; c.lineWidth = 1.8;
+      if (t === 'w') {
+        c.fillStyle = 'rgba(190,150,100,0.5)'; c.fillRect(X + 4, Y + 10, 4, 18); c.fillRect(X + 22, Y + 10, 4, 18);
+        wobble(c, [[X + 6, Y + 28], [X + 6, Y + 10]], false, x); c.stroke(); wobble(c, [[X + 24, Y + 28], [X + 24, Y + 10]], false, y); c.stroke();
+        wobble(c, [[X - 2, Y + 15], [X + 16, Y + 15], [X + 34, Y + 15]], false, x + y); c.stroke();
+        wobble(c, [[X - 2, Y + 23], [X + 16, Y + 23], [X + 34, Y + 23]], false, x * y); c.stroke();
+      }
+      if (t === 's') {
+        c.fillStyle = 'rgba(200,160,105,0.65)'; c.fillRect(X + 5, Y + 6, 22, 14);
+        wobble(c, [[X + 16, Y + 20], [X + 16, Y + 30]], false, 3); c.stroke();
+        wobble(c, [[X + 5, Y + 6], [X + 27, Y + 6], [X + 27, Y + 20], [X + 5, Y + 20]], true, x); c.stroke();
+        c.lineWidth = 1; c.beginPath(); c.moveTo(X + 9, Y + 11); c.lineTo(X + 23, Y + 11); c.moveTo(X + 9, Y + 15); c.lineTo(X + 20, Y + 15); c.stroke();
+      }
+    }
+    // trees last, top to bottom so canopies overlap naturally
+    for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) if (T(x, y) === 'T') {
+      const cx = x * TILE + 16 + (hash(x, y, 1) - 0.5) * 4, cy = y * TILE + 13 + (hash(x, y, 2) - 0.5) * 3, r = 15 + hash(x, y, 3) * 3;
+      c.fillStyle = 'rgba(140,100,60,0.7)'; c.fillRect(cx - 2.5, cy + 6, 5, 12);
+      c.strokeStyle = INK; c.lineWidth = 1.5; c.beginPath(); c.moveTo(cx - 2.5, cy + 8); c.lineTo(cx - 2.5, cy + 18); c.moveTo(cx + 2.5, cy + 8); c.lineTo(cx + 2.5, cy + 18); c.stroke();
+      const g = hash(x, y, 4);
+      c.fillStyle = y < 14 ? `rgba(${70 + g * 20},${115 + g * 20},${70},0.85)` : `rgba(${110 + g * 30},${155 + g * 20},${85},0.85)`;
+      blob(c, cx + 1.5, cy + 1.5, r, x * 31 + y); c.fill();
+      c.strokeStyle = '#26301f'; c.lineWidth = 1.7; blob(c, cx, cy, r, x * 31 + y); c.stroke();
+      c.lineWidth = 1; c.strokeStyle = 'rgba(30,45,25,0.55)';
+      for (let k = 0; k < 3; k++) { const a = hash(x, y, 20 + k) * 6.28, d = r * 0.5; c.beginPath(); c.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 3.5, 3.4, 5.8); c.stroke(); }
+    }
+  }
+  function drawHouse(c, X, Y, W, H, door, kind) {
+    const roof = { R: '#d98b78', M: '#8fb0d6', H: '#c9a36a', h: '#b9a58a' }[kind];
+    const wallTop = Y + TILE * 1.1;
+    c.fillStyle = 'rgba(236,224,200,0.95)'; c.fillRect(X + 3, wallTop, W - 6, Y + H - wallTop - 2);
+    c.strokeStyle = INK; c.lineWidth = 1.8;
+    wobble(c, [[X + 3, wallTop], [X + 3, Y + H - 2], [X + W - 3, Y + H - 2], [X + W - 3, wallTop]], false, X); c.stroke();
+    c.fillStyle = roof;
+    c.beginPath(); c.moveTo(X - 2, wallTop + 4); c.lineTo(X + 10, Y + 2); c.lineTo(X + W - 10, Y + 2); c.lineTo(X + W + 2, wallTop + 4); c.closePath(); c.fill();
+    wobble(c, [[X - 2, wallTop + 4], [X + 10, Y + 2], [X + W / 2, Y + 2], [X + W - 10, Y + 2], [X + W + 2, wallTop + 4]], true, Y); c.stroke();
+    c.lineWidth = 1; c.strokeStyle = 'rgba(40,30,20,0.4)';
+    for (let i = X + 14; i < X + W - 8; i += 7) { c.beginPath(); c.moveTo(i, Y + 6); c.lineTo(i - 8, wallTop); c.stroke(); }
+    // windows
+    c.lineWidth = 1.5; c.strokeStyle = INK;
+    const wy = wallTop + 10;
+    for (let wx = X + 12; wx < X + W - 20; wx += 34) {
+      if (door && Math.abs(wx + 7 - (door[0] * TILE + 16)) < 22) continue;
+      c.fillStyle = 'rgba(160,200,230,0.6)'; c.fillRect(wx, wy, 14, 12);
+      wobble(c, [[wx, wy], [wx + 14, wy], [wx + 14, wy + 12], [wx, wy + 12]], true, wx); c.stroke();
+      c.beginPath(); c.moveTo(wx + 7, wy); c.lineTo(wx + 7, wy + 12); c.stroke();
+    }
+    if (door) {
+      const dx = door[0] * TILE + 8, dy = door[1] * TILE + 8;
+      c.fillStyle = 'rgba(130,90,55,0.8)'; c.fillRect(dx, dy, 16, 24);
+      wobble(c, [[dx, dy + 24], [dx, dy], [dx + 16, dy], [dx + 16, dy + 24]], false, dx); c.stroke();
+      c.fillStyle = INK; c.beginPath(); c.arc(dx + 12, dy + 13, 1.4, 0, 7); c.fill();
+      const label = { R: 'REST HUT', M: 'MARKET', H: 'HOME' }[kind];
+      if (label) {
+        c.font = '600 9px "Patrick Hand", "Comic Sans MS", cursive'; c.textAlign = 'center';
+        const lw = c.measureText(label).width + 8;
+        c.fillStyle = '#f7f1e3'; c.fillRect(door[0] * TILE + 16 - lw / 2, dy - 13, lw, 11);
+        c.strokeRect(door[0] * TILE + 16 - lw / 2, dy - 13, lw, 11);
+        c.fillStyle = INK; c.fillText(label, door[0] * TILE + 16, dy - 4.5);
+      }
+    }
+  }
+
+  function drawPerson(c, x, y, dir, color, step, isPlayer) {
+    const bob = step ? -1.5 : 0;
+    c.save(); c.translate(x + 16, y + 18 + bob);
+    c.fillStyle = 'rgba(60,50,30,0.18)'; c.beginPath(); c.ellipse(0, 12 - bob, 9, 3, 0, 0, 7); c.fill();
+    c.strokeStyle = INK; c.lineWidth = 1.6;
+    // legs
+    const sw = step ? 2.5 : 0;
+    c.beginPath(); c.moveTo(-3, 5); c.lineTo(-3 - sw, 12); c.moveTo(3, 5); c.lineTo(3 + sw, 12); c.stroke();
+    // body
+    c.fillStyle = color; c.beginPath(); c.moveTo(-7, 7); c.quadraticCurveTo(-7, -4, 0, -4); c.quadraticCurveTo(7, -4, 7, 7); c.closePath(); c.fill(); c.stroke();
+    // head
+    c.fillStyle = '#f6dcc2'; c.beginPath(); c.arc(0, -10, 6.5, 0, 7); c.fill(); c.stroke();
+    // hat / hair
+    c.fillStyle = isPlayer ? '#c4553a' : '#5a4636';
+    c.beginPath(); c.arc(0, -11.5, 6.8, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
+    if (isPlayer && dir !== 'up') { c.beginPath(); const bx = dir === 'left' ? -1 : dir === 'right' ? 1 : 0; c.moveTo(-6 + bx * 6, -11.5); c.lineTo(bx * 6 + (bx ? bx * 7 : 7), -11); c.stroke(); }
+    // eyes
+    c.fillStyle = INK;
+    if (dir === 'down') { c.fillRect(-3, -9, 1.6, 2); c.fillRect(1.4, -9, 1.6, 2); }
+    if (dir === 'left') c.fillRect(-4.5, -9, 1.6, 2);
+    if (dir === 'right') c.fillRect(2.9, -9, 1.6, 2);
+    c.restore();
+  }
+
+  /* ------------------------------------------------------------ world loop */
+  const npcAt = (x, y) => NPCS.find(n => n.x === x && n.y === y);
+  const tileAt = (x, y) => (MAP[y] || '')[x];
+  function walkable(x, y) { const t = tileAt(x, y); return t !== undefined && !BLOCKING.has(t) && !npcAt(x, y); }
+
+  function draw() {
+    const W = VW * TILE, H = VH * TILE;
+    const camX = Math.max(0, Math.min(MAP_W * TILE - W, P.fx * TILE + 16 - W / 2));
+    const camY = Math.max(0, Math.min(MAP_H * TILE - H, P.fy * TILE + 16 - H / 2));
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(mapCanvas, camX * DPR, camY * DPR, W * DPR, H * DPR, 0, 0, W * DPR, H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, -camX * DPR, -camY * DPR);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const actors = NPCS.map(n => ({ y: n.y, f: () => drawPerson(ctx, n.x * TILE, n.y * TILE - 4, n.dir, n.color, false, false) }));
+    actors.push({ y: P.fy, f: () => drawPerson(ctx, P.fx * TILE, P.fy * TILE - 4, G.dir, '#4f6d8f', P.moving && P.step % 2, true) });
+    actors.sort((a, b) => a.y - b.y).forEach(a => a.f());
+    // grass over feet
+    const t = tileAt(P.x, P.y);
+    if (!P.moving && (t === ',' || t === ';')) {
+      ctx.strokeStyle = t === ',' ? '#557a32' : '#35552a'; ctx.lineWidth = 1.5;
+      const X = P.x * TILE, Y = P.y * TILE + 30;
+      for (let k = 0; k < 5; k++) { const gx = X + 6 + k * 5; ctx.beginPath(); ctx.moveTo(gx - 3, Y - 7); ctx.lineTo(gx, Y); ctx.lineTo(gx + 2, Y - 8); ctx.stroke(); }
+    }
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(50, now - last); last = now;
+    if (mode === 'world' && G) {
+      if (P.moving) {
+        P.t += dt / STEP_MS;
+        if (P.t >= 1) { P.moving = false; P.x = P.tx; P.y = P.ty; P.fx = P.x; P.fy = P.y; G.x = P.x; G.y = P.y; onArrive(); }
+        else { P.fx = P.x + (P.tx - P.x) * P.t; P.fy = P.y + (P.ty - P.y) * P.t; }
+      }
+      if (!P.moving && !busy && mode === 'world' && heldOrder.length) {
+        const d = heldOrder[heldOrder.length - 1];
+        G.dir = d;
+        const [dx, dy] = DIRS[d];
+        if (walkable(P.x + dx, P.y + dy)) { P.tx = P.x + dx; P.ty = P.y + dy; P.t = 0; P.moving = true; P.step++; }
+      }
+      draw();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function worldHandler(k) {
+    if (busy || mode !== 'world') return;
+    if (k === 'ok') interact();
+    else if (k === 'menu' || k === 'back') openMenu();
+  }
+  function enterWorld() {
+    mode = 'world'; busy = false;
+    $('title').hidden = true; $('starter').hidden = true; $('battle').hidden = true; $('menu').hidden = true;
+    P.x = G.x; P.y = G.y; P.fx = P.x; P.fy = P.y; P.moving = false;
+    setHandler(worldHandler);
+  }
+
+  async function interact() {
+    if (P.moving) return;
+    const [dx, dy] = DIRS[G.dir], tx = P.x + dx, ty = P.y + dy;
+    const npc = npcAt(tx, ty);
+    busy = true;
+    if (npc) {
+      npc.dir = { up: 'down', down: 'up', left: 'right', right: 'left' }[G.dir];
+      const beaten = npc.flag !== undefined && (G.flags >> npc.flag) & 1;
+      if (npc.battle && !beaten) {
+        await talk(npc.talk, npc.name);
+        const result = await battle({ trainer: npc });
+        if (result === 'win') {
+          G.flags |= 1 << npc.flag; G.coins = Math.min(65535, G.coins + npc.reward);
+          await talk([`You got ${npc.reward} coins for winning.`, ...npc.after], null);
+        }
+      } else await talk(beaten && npc.after ? npc.after : npc.talk, npc.name);
+    } else if (SIGNS[tx + ',' + ty]) await talk([SIGNS[tx + ',' + ty]]);
+    busy = false; setHandler(worldHandler);
+  }
+
+  async function onArrive() {
+    const t = tileAt(P.x, P.y);
+    if ('RMH'.includes(t)) {
+      busy = true;
+      if (t === 'R') { healAll(); await talk(['Welcome to the Rest Hut.', 'Your animals have a nap by the stove...', 'They are fully rested!']); }
+      if (t === 'M') await market();
+      if (t === 'H') await talk(['A note on the kitchen table: "Out foraging. Be back by supper. Stay out of the tall grass after dark!"']);
+      P.y += 1; P.fy = P.y; G.y = P.y; G.dir = 'down';
+      busy = false; setHandler(worldHandler);
+      return;
+    }
+    const zone = ZONES[t];
+    if (zone && Math.random() < zone.chance) {
+      busy = true;
+      heldOrder.length = 0;
+      const total = zone.table.reduce((s, [, w]) => s + w, 0);
+      let roll = Math.random() * total, id = zone.table[0][0];
+      for (const [sid, w] of zone.table) { if ((roll -= w) < 0) { id = sid; break; } }
+      const lvl = zone.min + Math.floor(Math.random() * (zone.max - zone.min + 1));
+      await battle({ wild: makeMon(id, lvl) });
+      busy = false; setHandler(worldHandler);
+    }
+  }
+
+  async function market() {
+    await talk(['Welcome to the Market!']);
+    for (;;) {
+      const v = await ask(`You have ${G.coins} coins. What would you like?`, [
+        { label: 'Charm', sub: `${ITEMS.charm.price} coins`, value: 'charm', disabled: G.coins < ITEMS.charm.price },
+        { label: 'Tonic', sub: `${ITEMS.tonic.price} coins`, value: 'tonic', disabled: G.coins < ITEMS.tonic.price },
+        { label: 'Leave', value: 'leave' },
+      ]);
+      if (!v || v === 'leave') break;
+      G.coins -= ITEMS[v].price; G.items[v] = Math.min(255, G.items[v] + 1);
+      await talk([`You bought a ${ITEMS[v].name}. You now have ${G.items[v]}.`]);
+    }
+    await talk(['Come again!']);
+  }
+
+  function healAll() { for (const m of [...G.party, ...G.box]) m.hp = statsOf(m).hp; }
+
+  /* ------------------------------------------------------------ battle */
+  const bt = { text: $('btext'), menu: $('bmenu'), foeSprite: $('foeSprite'), meSprite: $('meSprite'), foeInfo: $('foeInfo'), meInfo: $('meInfo'), charm: $('charmFx') };
+  const STAGE = s => s >= 0 ? (2 + s) / 2 : 2 / (2 - s);
+  const STAT_NAMES = { atk: 'Attack', def: 'Defense', spd: 'Speed' };
+
+  function renderSide(side) {
+    const m = side.mon, s = sp(m.sp), st = statsOf(m);
+    const el = side.isMe ? bt.meInfo : bt.foeInfo;
+    let html = `<div class="ib-top"><b>${esc(s.name)}</b><span class="lv">Lv ${m.lvl}</span></div><div class="ib-types">${typeChips(s.types)}</div>${hpBar(m)}`;
+    if (side.isMe) {
+      const lo = xpFor(m.lvl), hi = xpFor(m.lvl + 1);
+      html += `<div class="hp-num">${m.hp} / ${st.hp}</div><div class="xp"><span style="width:${Math.min(100, ((m.xp - lo) / (hi - lo)) * 100)}%"></span></div>`;
+    }
+    el.innerHTML = html;
+  }
+  function setSprite(side) {
+    const el = side.isMe ? bt.meSprite : bt.foeSprite;
+    el.className = 'sprite ' + (side.isMe ? 'me' : 'foe');
+    el.innerHTML = sketchSVG(side.mon.sp, { flip: side.isMe });
+  }
+  async function anim(el, cls, ms) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); await sleep(ms); el.classList.remove(cls); }
+
+  async function battle(opts) {
+    mode = 'battle'; heldOrder.length = 0;
+    const wild = !!opts.wild;
+    const foeTeam = wild ? [opts.wild] : opts.trainer.battle.map(([id, l]) => makeMon(id, l));
+    const blank = () => ({ atk: 0, def: 0, spd: 0 });
+    const me = { isMe: true, mon: G.party.find(m => m.hp > 0), st: blank() };
+    const foe = { isMe: false, mon: foeTeam[0], st: blank() };
+    let fi = 0, runs = 0;
+    const B = $('battle');
+    // transition
+    $('flash').classList.remove('go'); void $('flash').offsetWidth; $('flash').classList.add('go');
+    await sleep(450);
+    B.hidden = false; B.classList.toggle('trainer', !wild);
+    bt.menu.innerHTML = ''; bt.meSprite.innerHTML = ''; bt.meInfo.innerHTML = '';
+    setSprite(foe); renderSide(foe); G.seen.add(foe.mon.sp);
+    bt.foeSprite.classList.add('enter-foe');
+    const foeLabel = () => (wild ? 'Wild ' : 'Foe ') + sp(foe.mon.sp).name;
+    const meName = () => sp(me.mon.sp).name;
+    if (wild) await say(bt.text, `A wild ${sp(foe.mon.sp).name} jumped out of the grass!`);
+    else { await say(bt.text, `${opts.trainer.name} wants to battle!`); await say(bt.text, `${opts.trainer.name} sends out ${sp(foe.mon.sp).name}!`); }
+    await sendOut(me);
+    if (sp(foe.mon.sp).trait === 'nimble') { foe.st.spd = 1; await say(bt.text, `${foeLabel()} is Nimble. Its speed rose!`); }
+
+    async function sendOut(side) {
+      setSprite(side); renderSide(side);
+      side.st = blank();
+      await anim(bt.meSprite, 'enter-me', 350);
+      await say(bt.text, `Go, ${meName()}!`);
+      if (sp(side.mon.sp).trait === 'nimble') { side.st.spd = 1; await say(bt.text, `${meName()} is Nimble. Its speed rose!`); }
+    }
+
+    function eff(side, stat) { return statsOf(side.mon)[stat] * STAGE(side.st[stat]); }
+
+    async function changeHp(side, delta) {
+      const st = statsOf(side.mon);
+      side.mon.hp = Math.max(0, Math.min(st.hp, side.mon.hp + delta));
+      renderSide(side);
+      await sleep(480);
+    }
+
+    async function doMove(att, def, moveId) {
+      const mv = MOVES[moveId], a = sp(att.mon.sp), d = sp(def.mon.sp);
+      const name = att.isMe ? a.name : foeLabel();
+      const dname = def.isMe ? d.name : foeLabel();
+      await say(bt.text, `${name} used ${mv.name}!`);
+      const attEl = att.isMe ? bt.meSprite : bt.foeSprite, defEl = def.isMe ? bt.meSprite : bt.foeSprite;
+      await anim(attEl, att.isMe ? 'lunge-me' : 'lunge-foe', 260);
+      const targetsFoe = mv.power > 0 || (mv.effect && mv.effect.foe);
+      if (targetsFoe && a.trait !== 'keen' && Math.random() * 100 >= mv.acc) { await say(bt.text, `${name}'s attack missed!`); return; }
+      if (mv.power > 0) {
+        const L = att.mon.lvl;
+        let mult = typeMult(mv.type, d.types);
+        const stab = a.types.includes(mv.type) ? 1.5 : 1;
+        const crit = Math.random() < (a.trait === 'lucky' ? 1 / 6 : 1 / 16);
+        let dmg = Math.floor(((2 * L / 5 + 2) * mv.power * eff(att, 'atk') / eff(def, 'def')) / 50 + 2);
+        dmg = dmg * stab * mult * (0.85 + Math.random() * 0.15) * (crit ? 1.5 : 1);
+        if (a.trait === 'laststand' && a.types.includes(mv.type) && att.mon.hp < statsOf(att.mon).hp / 3) dmg *= 1.3;
+        if (d.trait === 'thickhide') dmg *= 0.85;
+        dmg = Math.max(1, Math.floor(dmg));
+        const full = def.mon.hp === statsOf(def.mon).hp;
+        let held = false;
+        if (d.trait === 'sturdy' && full && dmg >= def.mon.hp) { dmg = def.mon.hp - 1; held = true; }
+        anim(defEl, 'hit', 420);
+        await changeHp(def, -dmg);
+        if (crit) await say(bt.text, 'A critical hit!');
+        if (mult > 1) await say(bt.text, "It's super effective!");
+        else if (mult < 1) await say(bt.text, "It's not very effective...");
+        if (held) await say(bt.text, `${dname} held on thanks to Sturdy!`);
+        if (mv.effect && mv.effect.drain && att.mon.hp > 0) {
+          const h = Math.max(1, Math.floor(dmg * mv.effect.drain));
+          await changeHp(att, h); await say(bt.text, `${name} drank in some energy.`);
+        }
+        if (d.trait === 'prickly' && att.mon.hp > 0) {
+          await changeHp(att, -Math.max(1, Math.floor(statsOf(att.mon).hp / 12)));
+          await say(bt.text, `${name} was pricked by ${dname}!`);
+        }
+        if (d.trait === 'static' && def.mon.hp > 0 && Math.random() < 0.25 && att.st.spd > -6) {
+          att.st.spd--; await say(bt.text, `${dname}'s Static Coat slowed ${name}!`);
+        }
+      }
+      const e = mv.effect;
+      if (e && (e.foe || e.self)) {
+        const tgt = e.foe ? def : att, stat = e.foe || e.self, tname = e.foe ? dname : name;
+        if (tgt.mon.hp > 0) {
+          const before = tgt.st[stat];
+          tgt.st[stat] = Math.max(-6, Math.min(6, before + e.n));
+          if (before === tgt.st[stat]) await say(bt.text, `${tname}'s ${STAT_NAMES[stat]} won't go any ${e.n > 0 ? 'higher' : 'lower'}!`);
+          else await say(bt.text, `${tname}'s ${STAT_NAMES[stat]} ${e.n > 0 ? 'rose' : 'fell'}${Math.abs(e.n) > 1 ? ' sharply' : ''}!`);
+        }
+      }
+      if (e && e.heal) {
+        const st = statsOf(att.mon);
+        if (att.mon.hp >= st.hp) await say(bt.text, `${name} is already at full health.`);
+        else { await changeHp(att, Math.floor(st.hp * e.heal)); await say(bt.text, `${name} soaked up the sun and recovered.`); }
+      }
+    }
+
+    function foeChoice() {
+      const mv = movesOf(foe.mon);
+      if (wild) return mv[Math.floor(Math.random() * mv.length)];
+      const d = sp(me.mon.sp), a = sp(foe.mon.sp);
+      let best = mv[0], score = -1;
+      for (const id of mv) {
+        const m = MOVES[id];
+        const s = m.power ? m.power * typeMult(m.type, d.types) * (a.types.includes(m.type) ? 1.5 : 1) * m.acc / 100 : 25;
+        const sc = s * (0.75 + Math.random() * 0.5);
+        if (sc > score) { score = sc; best = id; }
+      }
+      return best;
+    }
+
+    async function gainXp(defeated) {
+      const s = sp(defeated.sp);
+      const gain = Math.max(1, Math.floor((s.xp * defeated.lvl / 5) * (wild ? 1 : 1.5)));
+      const m = me.mon;
+      if (m.lvl >= 100) return;
+      m.xp += gain;
+      await say(bt.text, `${meName()} gained ${gain} experience!`);
+      renderSide(me);
+      while (m.lvl < 100 && m.xp >= xpFor(m.lvl + 1)) {
+        const oldMax = statsOf(m).hp, oldMoves = movesOf(m);
+        m.lvl++;
+        m.hp += statsOf(m).hp - oldMax;
+        renderSide(me);
+        await say(bt.text, `${meName()} grew to level ${m.lvl}!`);
+        const newMoves = movesOf(m).filter(x => !oldMoves.includes(x));
+        for (const nm of newMoves) {
+          const forgot = oldMoves.find(x => !movesOf(m).includes(x));
+          await say(bt.text, forgot ? `${meName()} forgot ${MOVES[forgot].name} and learned ${MOVES[nm].name}!` : `${meName()} learned ${MOVES[nm].name}!`);
+        }
+      }
+    }
+
+    async function throwCharm() {
+      G.items.charm--;
+      const s = sp(foe.mon.sp), st = statsOf(foe.mon);
+      const p = Math.min(1, (s.rate / 255) * (1 - (2 / 3) * (foe.mon.hp / st.hp)) * 1.6 + 0.02);
+      let shakes = 0;
+      while (shakes < 3 && Math.random() < Math.cbrt(p)) shakes++;
+      await say(bt.text, `You threw a Charm!`);
+      const ch = bt.charm;
+      ch.className = 'charm'; void ch.offsetWidth; ch.classList.add('fly');
+      await sleep(600);
+      bt.foeSprite.classList.add('shrink');
+      await sleep(400);
+      ch.classList.remove('fly'); ch.classList.add('rest');
+      for (let i = 0; i < Math.min(shakes, 3); i++) { await anim(ch, 'wobble', 520); await sleep(220); }
+      if (shakes === 3) {
+        ch.classList.add('caught'); await sleep(300);
+        G.caught.add(foe.mon.sp); G.seen.add(foe.mon.sp);
+        await say(bt.text, `Gotcha! ${s.name} was befriended!`);
+        if (G.party.length < 6) { G.party.push(foe.mon); await say(bt.text, `${s.name} joined your team.`); }
+        else { G.box.push(foe.mon); await say(bt.text, `Your team is full, so ${s.name} went to your Box.`); }
+        ch.className = 'charm';
+        return true;
+      }
+      ch.className = 'charm';
+      bt.foeSprite.classList.remove('shrink');
+      await anim(bt.foeSprite, 'pop', 300);
+      await say(bt.text, ['It broke free!', 'Argh, so close!', 'Almost had it!', 'It slipped out at the last second!'][shakes]);
+      return false;
+    }
+
+    async function pickSwitch(forced) {
+      if (!forced && !G.party.some(m => m !== me.mon && m.hp > 0)) {
+        await say(bt.text, G.party.length > 1 ? 'None of your other animals can battle right now.' : `${meName()} is your only animal. Befriend more to swap!`);
+        return null;
+      }
+      const items = G.party.map((m, i) => ({
+        label: `${esc(sp(m.sp).name)} <small>Lv ${m.lvl}</small>`, sub: `${m.hp}/${statsOf(m).hp} HP`, value: i,
+        disabled: m.hp <= 0 || m === me.mon, allowDisabled: true,
+      }));
+      for (;;) {
+        bt.text.textContent = forced ? 'Who will you send out next?' : 'Swap to which animal?';
+        const v = await choose(bt.menu, items, { cols: 2, cancel: !forced });
+        if (v === null) return null;
+        const m = G.party[v];
+        if (m === me.mon) { await say(bt.text, `${meName()} is already out!`); continue; }
+        if (m.hp <= 0) { await say(bt.text, `${sp(m.sp).name} has no energy left to battle.`); continue; }
+        return v;
+      }
+    }
+
+    async function playerAction() {
+      for (;;) {
+        bt.text.textContent = `What will ${meName()} do?`;
+        const top = await choose(bt.menu, [
+          { label: 'Fight', value: 'fight', cls: 'big' }, { label: 'Bag', value: 'bag', cls: 'big' },
+          { label: 'Team', value: 'team', cls: 'big' }, { label: 'Run', value: 'run', cls: 'big' },
+        ], { cols: 2, cancel: false, start: playerAction.last || 0 });
+        playerAction.last = ['fight', 'bag', 'team', 'run'].indexOf(top);
+        if (top === 'fight') {
+          const mv = movesOf(me.mon);
+          const v = await choose(bt.menu, mv.map(id => ({
+            label: MOVES[id].name, sub: `<span class="chip" style="--c:${TYPES[MOVES[id].type].color}">${MOVES[id].type}</span> ${MOVES[id].power ? 'Power ' + MOVES[id].power : 'Status'}`, value: id,
+          })), { cols: 2 });
+          if (v) return { type: 'move', id: v };
+        } else if (top === 'bag') {
+          bt.text.textContent = 'Use which item?';
+          const v = await choose(bt.menu, [
+            { label: `Charm ×${G.items.charm}`, sub: 'Befriend a wild animal', value: 'charm', disabled: G.items.charm <= 0 },
+            { label: `Tonic ×${G.items.tonic}`, sub: 'Heal 30 HP', value: 'tonic', disabled: G.items.tonic <= 0 },
+          ], { cols: 2 });
+          if (v === 'charm') {
+            if (!wild) { await say(bt.text, "You can't befriend another ranger's animal!"); continue; }
+            return { type: 'charm' };
+          }
+          if (v === 'tonic') {
+            if (me.mon.hp >= statsOf(me.mon).hp) { await say(bt.text, `${meName()} is already at full health.`); continue; }
+            return { type: 'tonic' };
+          }
+        } else if (top === 'team') {
+          const v = await pickSwitch(false);
+          if (v !== null) return { type: 'swap', idx: v };
+        } else if (top === 'run') {
+          if (!wild) { await say(bt.text, "You can't run from a ranger's battle!"); continue; }
+          return { type: 'run' };
+        }
+      }
+    }
+
+    let result = null;
+    while (!result) {
+      const act = await playerAction();
+      let foeActs = true;
+      if (act.type === 'run') {
+        runs++;
+        const ok = sp(me.mon.sp).trait === 'fleet' || eff(me, 'spd') >= eff(foe, 'spd') || Math.random() < 0.4 + runs * 0.2;
+        if (ok) { await say(bt.text, 'You got away safely!'); result = 'ran'; break; }
+        await say(bt.text, "Couldn't get away!");
+      } else if (act.type === 'charm') {
+        if (await throwCharm()) { result = 'caught'; break; }
+      } else if (act.type === 'tonic') {
+        G.items.tonic--;
+        await say(bt.text, `You gave ${meName()} a Tonic.`);
+        await changeHp(me, 30);
+        await say(bt.text, `${meName()} perked up.`);
+      } else if (act.type === 'swap') {
+        await say(bt.text, `Come back, ${meName()}!`);
+        me.mon = G.party[act.idx];
+        await sendOut(me);
+      }
+
+      // moves
+      const order = [];
+      if (act.type === 'move') order.push({ side: me, other: foe, id: act.id });
+      if (foeActs) order.push({ side: foe, other: me, id: foeChoice() });
+      if (order.length === 2) {
+        const pr = o => MOVES[o.id].priority || 0;
+        const a = order[0], b = order[1];
+        if (pr(b) > pr(a) || (pr(b) === pr(a) && (eff(b.side, 'spd') > eff(a.side, 'spd') || (eff(b.side, 'spd') === eff(a.side, 'spd') && Math.random() < 0.5)))) order.reverse();
+      }
+      for (const o of order) {
+        if (o.side.mon.hp <= 0 || o.other.mon.hp <= 0) continue;
+        await doMove(o.side, o.other, o.id);
+        if (foe.mon.hp <= 0 || me.mon.hp <= 0) break;
+      }
+      // end of turn
+      for (const side of [me, foe]) {
+        if (side.mon.hp > 0 && sp(side.mon.sp).trait === 'regrow' && side.mon.hp < statsOf(side.mon).hp) {
+          await changeHp(side, Math.max(1, Math.floor(statsOf(side.mon).hp / 16)));
+          await say(bt.text, `${side.isMe ? meName() : foeLabel()} regrew a little HP.`);
+        }
+      }
+      // faints
+      if (foe.mon.hp <= 0) {
+        await anim(bt.foeSprite, 'faint', 600); bt.foeSprite.innerHTML = '';
+        await say(bt.text, `${foeLabel()} fainted!`);
+        if (me.mon.hp > 0) await gainXp(foe.mon);
+        if (fi + 1 < foeTeam.length) {
+          fi++; foe.mon = foeTeam[fi]; foe.st = blank(); G.seen.add(foe.mon.sp);
+          setSprite(foe); renderSide(foe); await anim(bt.foeSprite, 'enter-foe', 350);
+          await say(bt.text, `${opts.trainer.name} sends out ${sp(foe.mon.sp).name}!`);
+        } else if (me.mon.hp > 0 || G.party.some(m => m.hp > 0)) { result = 'win'; }
+      }
+      if (me.mon.hp <= 0) {
+        await anim(bt.meSprite, 'faint', 600); bt.meSprite.innerHTML = '';
+        await say(bt.text, `${meName()} fainted!`);
+        if (!G.party.some(m => m.hp > 0)) { result = 'lose'; break; }
+        if (result) break;
+        const v = await pickSwitch(true);
+        me.mon = G.party[v];
+        await sendOut(me);
+      }
+    }
+
+    if (result === 'win' && !wild) await say(bt.text, `You beat ${opts.trainer.name}!`);
+    if (result === 'win' || result === 'caught' || result === 'ran') await evolutions();
+    if (result === 'lose') {
+      await say(bt.text, 'You have no animals left that can battle...');
+      const lost = Math.floor(G.coins / 2);
+      G.coins -= lost;
+      await say(bt.text, `You dropped ${lost} coins and hurried back to the Rest Hut.`);
+      healAll();
+      G.x = REST_POS.x; G.y = REST_POS.y; G.dir = 'down';
+    }
+    B.hidden = true;
+    bt.foeSprite.className = 'sprite foe'; bt.meSprite.className = 'sprite me';
+    enterWorld(); busy = true;
+    return result;
+
+    async function evolutions() {
+      for (const m of G.party) {
+        const evo = sp(m.sp).evolve;
+        if (!evo || m.lvl < evo.lvl || m.hp <= 0) continue;
+        const from = sp(m.sp).name;
+        bt.foeSprite.innerHTML = ''; bt.foeInfo.innerHTML = '';
+        const side = { isMe: true, mon: m, st: blank() };
+        setSprite(side); renderSide(side);
+        await say(bt.text, `What? ${from} is changing!`);
+        await anim(bt.meSprite, 'evolve', 1400);
+        const frac = m.hp / statsOf(m).hp;
+        m.sp = evo.to; m.hp = Math.max(1, Math.round(frac * statsOf(m).hp));
+        G.seen.add(m.sp); G.caught.add(m.sp);
+        setSprite(side); renderSide(side);
+        await say(bt.text, `${from} grew into ${sp(m.sp).name}!`);
+      }
+    }
+  }
+
+  /* ------------------------------------------------------------ menu */
+  const menuEl = $('menu'), menuBody = $('menuBody');
+  let menuTab = 'team';
+  function openMenu() {
+    mode = 'menu'; menuEl.hidden = false; heldOrder.length = 0;
+    renderMenu();
+    setHandler(k => {
+      if (k === 'back' || k === 'menu') closeMenu();
+      else if (k === 'left' || k === 'right') {
+        const tabs = [...document.querySelectorAll('.tab')], i = tabs.findIndex(t => t.dataset.tab === menuTab);
+        menuTab = tabs[(i + (k === 'right' ? 1 : tabs.length - 1)) % tabs.length].dataset.tab; renderMenu();
+      } else if (k === 'up' || k === 'down') {
+        const f = [...menuBody.querySelectorAll('button:not([disabled])')];
+        if (!f.length) return;
+        const i = f.indexOf(document.activeElement);
+        f[(i + (k === 'down' ? 1 : f.length - 1 + (i < 0 ? 1 : 0))) % f.length].focus();
+      } else if (k === 'ok' && document.activeElement && menuEl.contains(document.activeElement) && document.activeElement.tagName === 'BUTTON') document.activeElement.click();
+    });
+  }
+  function closeMenu() { menuEl.hidden = true; mode = 'world'; setHandler(worldHandler); }
+  $('menuClose').addEventListener('click', closeMenu);
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { menuTab = t.dataset.tab; renderMenu(); }));
+
+  function monCard(m, actions) {
+    const s = sp(m.sp), st = statsOf(m);
+    return `<article class="card">
+      <div class="card-art">${sketchSVG(m.sp)}</div>
+      <div class="card-body">
+        <div class="ib-top"><b>${esc(s.name)}</b><span class="lv">Lv ${m.lvl}</span></div>
+        <div class="ib-types">${typeChips(s.types)}</div>
+        ${hpBar(m)}<div class="hp-num">${m.hp} / ${st.hp} HP · Atk ${st.atk} · Def ${st.def} · Spd ${st.spd}</div>
+        <div class="trait"><b>${TRAITS[s.trait].name}.</b> ${TRAITS[s.trait].desc}</div>
+        <div class="moves">${movesOf(m).map(id => `<span class="mv" style="--c:${TYPES[MOVES[id].type].color}">${MOVES[id].name}</span>`).join('')}</div>
+        <div class="card-actions">${actions}</div>
+      </div></article>`;
+  }
+
+  function renderMenu() {
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === menuTab));
+    let html = '';
+    if (menuTab === 'team') {
+      html = `<p class="note">Your lead animal goes out first in every battle.</p>` + G.party.map((m, i) => monCard(m,
+        (i ? `<button data-act="lead" data-i="${i}">Make lead</button>` : `<span class="tag">Lead</span>`) +
+        (G.party.length > 1 ? `<button data-act="tobox" data-i="${i}">Send to Box</button>` : '') +
+        (G.items.tonic > 0 && m.hp > 0 && m.hp < statsOf(m).hp ? `<button data-act="tonic" data-i="${i}">Give Tonic (${G.items.tonic})</button>` : ''))).join('');
+    } else if (menuTab === 'box') {
+      html = G.box.length ? `<p class="note">Animals you befriend when your team is full wait here. Your team holds up to 6.</p>` + G.box.map((m, i) => monCard(m,
+        G.party.length < 6 ? `<button data-act="toteam" data-i="${i}">Move to team</button>` : `<span class="tag">Team is full</span>`)).join('')
+        : `<p class="empty">Your Box is empty. When your team of 6 is full, newly befriended animals come here.</p>`;
+    } else if (menuTab === 'log') {
+      const total = CREATURES.length - 1;
+      html = `<p class="note">Seen ${G.seen.size} · Befriended ${G.caught.size} of ${total}</p><div class="log">`;
+      for (let id = 1; id <= total; id++) {
+        const s = sp(id), num = '#' + String(id).padStart(3, '0');
+        if (G.caught.has(id)) html += `<div class="log-item"><div class="log-art">${sketchSVG(id)}</div><div><span class="num">${num}</span> <b>${s.name}</b><div class="ib-types">${typeChips(s.types)}</div><p>${s.blurb}</p></div></div>`;
+        else if (G.seen.has(id)) html += `<div class="log-item seen"><div class="log-art">${sketchSVG(id, { silhouette: true })}</div><div><span class="num">${num}</span> <b>${s.name}</b><p>Seen but not befriended yet.</p></div></div>`;
+        else html += `<div class="log-item unknown"><div class="log-art q">?</div><div><span class="num">${num}</span> <b>???</b></div></div>`;
+      }
+      html += '</div>';
+    } else if (menuTab === 'bag') {
+      html = `<div class="bag"><div class="bag-row"><b>Coins</b><span>${G.coins}</span></div>` +
+        Object.entries(ITEMS).map(([k, it]) => `<div class="bag-row"><b>${it.name}</b><span>×${G.items[k]}</span><p>${it.desc}</p></div>`).join('') + '</div>';
+    } else if (menuTab === 'save') {
+      const code = Passcode.encode(G);
+      try { localStorage.setItem('wildsketch.lastCode', code); } catch (e) { /* storage unavailable */ }
+      html = `<div class="save"><p>Write this passcode down. Enter it on the title screen to carry on from here, on any device.</p>
+        <div class="code" id="saveCode">${code}</div>
+        <div class="card-actions"><button id="copyCode">Copy passcode</button><span id="copyMsg" class="tag" hidden>Copied</span></div>
+        <p class="small">Saves your team, Box, items, coins, position, beaten rangers and Animal Log. The last letters are a checksum, so a typo is caught instead of loading a broken game.</p></div>`;
+    }
+    menuBody.innerHTML = html;
+    menuBody.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => {
+      const i = +b.dataset.i, act = b.dataset.act;
+      if (act === 'lead') G.party.unshift(G.party.splice(i, 1)[0]);
+      if (act === 'tobox') G.box.push(G.party.splice(i, 1)[0]);
+      if (act === 'toteam') G.party.push(G.box.splice(i, 1)[0]);
+      if (act === 'tonic') { G.items.tonic--; G.party[i].hp = Math.min(statsOf(G.party[i]).hp, G.party[i].hp + 30); }
+      renderMenu();
+    }));
+    const cb = $('copyCode');
+    if (cb) cb.addEventListener('click', () => {
+      const code = $('saveCode').textContent;
+      const ok = () => { $('copyMsg').hidden = false; };
+      const fallback = () => { const r = document.createRange(); r.selectNodeContents($('saveCode')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); };
+      try { navigator.clipboard.writeText(code).then(ok, fallback); } catch (e) { fallback(); }
+    });
+  }
+
+  /* ------------------------------------------------------------ title + starter */
+  function newGame(starterId) {
+    G = { x: START_POS.x, y: START_POS.y, dir: 'down', flags: 0, coins: 300,
+      items: { charm: 5, tonic: 3 }, party: [makeMon(starterId, 5)], box: [],
+      seen: new Set([starterId]), caught: new Set([starterId]) };
+  }
+
+  async function titleScreen() {
+    mode = 'title';
+    $('title').hidden = false; $('loadPanel').hidden = true;
+    let saved = null;
+    try { saved = localStorage.getItem('wildsketch.lastCode'); } catch (e) { /* storage unavailable */ }
+    const items = [{ label: 'New game', value: 'new' }];
+    if (saved) items.push({ label: 'Continue', sub: 'from your last passcode', value: 'continue' });
+    items.push({ label: 'Enter passcode', value: 'load' });
+    const v = await choose($('titleOpts'), items, { cancel: false });
+    if (v === 'new') return starterScreen();
+    if (v === 'continue') { try { G = Passcode.decode(saved); return enterWorld(); } catch (e) { return loadScreen(e.message); } }
+    return loadScreen();
+  }
+
+  function loadScreen(err) {
+    $('loadPanel').hidden = false; $('titleOpts').innerHTML = '';
+    const input = $('codeInput'), msg = $('codeErr');
+    msg.textContent = err || ''; input.value = ''; input.focus();
+    setHandler(null);
+    const submit = e => {
+      e.preventDefault();
+      try { G = Passcode.decode(input.value); cleanup(); enterWorld(); }
+      catch (ex) { msg.textContent = ex.message; }
+    };
+    const back = () => { cleanup(); titleScreen(); };
+    function cleanup() { $('loadForm').removeEventListener('submit', submit); $('loadBack').removeEventListener('click', back); $('loadPanel').hidden = true; input.blur(); }
+    $('loadForm').addEventListener('submit', submit);
+    $('loadBack').addEventListener('click', back);
+  }
+
+  async function starterScreen() {
+    $('title').hidden = true; $('starter').hidden = false;
+    const v = await choose($('starterOpts'), STARTERS.map(id => {
+      const s = sp(id);
+      return { label: `<span class="st-art">${sketchSVG(id)}</span><b>${s.name}</b>`, sub: `${typeChips(s.types)}<span class="st-blurb">${s.blurb}</span>`, value: id, cls: 'starter-card' };
+    }), { cols: 3, cancel: false, start: 0 });
+    $('starter').hidden = true;
+    newGame(v);
+    enterWorld(); busy = true;
+    await talk([`You set out from home with ${sp(v).name} at your side.`, 'Walk into tall grass to meet wild animals. Press Enter or tap A to talk and read signs, and M or the Menu button to see your team.']);
+    busy = false; setHandler(worldHandler);
+  }
+
+  $('openMenu').addEventListener('click', () => { if (mode === 'world' && !busy) openMenu(); });
+
+  // expose a small hook for automated tests
+  window.__ws = { get G() { return G; }, set G(v) { G = v; }, get mode() { return mode; }, enterWorld, battle, openMenu, closeMenu, press, get busy() { return busy; } };
+
+  renderMap();
+  requestAnimationFrame(frame);
+  // re-render map once the hand-drawn font has loaded so the door labels use it
+  if (document.fonts) document.fonts.ready.then(renderMap);
+  titleScreen();
+})();
+
+</script>
+
+</body>
+</html>
