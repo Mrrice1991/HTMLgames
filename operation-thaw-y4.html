@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Operation Thaw (Year 4): Jack Frost's Seven Locks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#123A5A;--navy2:#0B2740;--ice:#DCEFFB;--iceD:#1E6FA8;--frost:#F2F8FC;--gold:#C8961E;--goldL:#FDF1C7;--red:#B91C1C;--green:#15803D;--ink:#1F2937;--muted:#4B5563}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font-family:"Sassoon Infant","Andika","Comic Sans MS",sans-serif;color:var(--ink);background:var(--navy2);font-size:20px;overflow-x:hidden}
+button{font-family:inherit;font-size:inherit;cursor:pointer;border:none}
+input{font-family:inherit;font-size:inherit}
+#snow{position:fixed;inset:0;pointer-events:none;z-index:0}
+.screen{display:none;position:relative;z-index:1;min-height:100vh;padding:28px 36px 60px}
+.screen.on{display:block}
+.panel{background:#fff;border-radius:22px;padding:24px 28px;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+h1{font-size:64px;margin:.2em 0 .1em;color:#fff;letter-spacing:1px}
+h2{font-size:34px;margin:0 0 10px;color:var(--navy)}
+.sub{color:#9CC9EA;font-size:28px;margin:0 0 22px}
+.story{color:#fff;font-size:23px;line-height:1.45;max-width:860px}
+.big{font-size:26px;padding:16px 34px;border-radius:16px;background:var(--gold);color:var(--navy);font-weight:700;box-shadow:0 4px 0 #8a6512}
+.big:active{transform:translateY(3px);box-shadow:none}
+.ghost{background:rgba(255,255,255,.12);color:#fff;padding:12px 22px;border-radius:14px;font-size:20px}
+.nameIn{font-size:28px;padding:12px 18px;border-radius:14px;border:3px solid #9CC9EA;width:min(520px,90%)}
+.top{display:flex;align-items:center;gap:18px;flex-wrap:wrap;color:#fff;margin-bottom:18px}
+.top .team{font-size:26px;font-weight:700}
+.pill{background:rgba(255,255,255,.14);border-radius:999px;padding:8px 18px;font-size:21px}
+.tracker{display:flex;gap:10px;margin:8px 0 22px;flex-wrap:wrap}
+.slot{width:74px;height:86px;border-radius:14px;background:rgba(255,255,255,.12);border:2px dashed #9CC9EA;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#9CC9EA;font-size:14px}
+.slot b{font-size:40px;color:#fff}
+.slot.got{background:var(--goldL);border:2px solid var(--gold);color:var(--navy)}
+.slot.got b{color:var(--navy)}
+.locks{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.lockTile{background:#fff;border-radius:20px;padding:18px;min-height:170px;text-align:left;position:relative;box-shadow:0 6px 0 #0a1f33}
+.lockTile .n{display:inline-flex;width:46px;height:46px;border-radius:50%;background:var(--navy);color:#fff;align-items:center;justify-content:center;font-weight:700;font-size:24px}
+.lockTile .t{font-size:22px;font-weight:700;color:var(--navy);margin-top:10px}
+.lockTile .k{font-size:16px;color:var(--muted);font-style:italic;margin-top:4px}
+.lockTile.done{background:var(--goldL)}
+.lockTile.done::after{content:attr(data-letter);position:absolute;right:16px;top:12px;font-size:44px;font-weight:700;color:var(--navy)}
+.lockTile.final{background:linear-gradient(135deg,#FDF1C7,#fff);border:3px solid var(--gold)}
+.lockTile.final.locked{opacity:.55}
+.nav{display:flex;gap:10px;flex-wrap:wrap}
+.navb{background:rgba(255,255,255,.14);color:#fff;padding:12px 20px;border-radius:14px;font-size:20px;border:2px solid rgba(255,255,255,.25)}
+.navb.navReset{border-color:#F87171}
+.navb.dark{background:#E5E7EB;color:var(--ink);border-color:#CBD5E1}
+.navb.dark.navReset{background:#FEE2E2;color:var(--red)}
+.bar{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;display:flex;gap:14px;z-index:5}
+.lockHead{display:flex;align-items:center;gap:16px;color:#fff;margin-bottom:16px}
+.lockHead .n{width:58px;height:58px;border-radius:50%;background:var(--ice);color:var(--navy);display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:700}
+.lockHead h2{color:#fff;margin:0}
+.lockHead .k{color:#9CC9EA;font-size:18px}
+.cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:22px;align-items:start}
+.intro{font-size:20px;line-height:1.4;margin:0 0 16px}
+.yournum{background:var(--frost);border:2px solid var(--iceD);border-radius:14px;padding:12px 16px;color:var(--navy);font-weight:700;margin-top:16px}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1;margin:0 2px;font-size:.82em}
+.fr i{font-style:normal;padding:0 2px}
+.fr i:first-child{border-bottom:2px solid currentColor;padding-bottom:1px}
+/* padlock */
+.pad{background:var(--navy);border-radius:22px;padding:22px;color:#fff;text-align:center;position:sticky;top:20px}
+.shackle{width:120px;height:80px;border:16px solid #9CC9EA;border-bottom:none;border-radius:60px 60px 0 0;margin:0 auto -6px;transition:transform .6s}
+.pad.open .shackle{transform:translateY(-26px) rotate(-18deg);border-color:var(--gold)}
+.body{background:#2B5A80;border-radius:18px;padding:16px}
+.disp{background:#fff;color:var(--navy);font-size:52px;font-weight:700;border-radius:12px;height:82px;display:flex;align-items:center;justify-content:center;letter-spacing:6px;margin-bottom:12px}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.keys button{background:#fff;color:var(--navy);font-size:30px;font-weight:700;border-radius:12px;height:62px}
+.keys button.go{background:var(--gold)}
+.keys button.clr{background:#E5E7EB;font-size:20px}
+.msg{min-height:58px;margin-top:12px;font-size:21px}
+.frozen .body{filter:grayscale(.4) brightness(1.15)}
+.frozen .disp{background:#cfe8fb;color:#5b88ab}
+.ice{display:none;font-size:22px;color:#fff;margin-top:8px}
+.frozen .ice{display:block}
+.hintBtn{margin-top:14px;background:rgba(255,255,255,.14);color:#fff;border-radius:12px;padding:10px 16px;font-size:19px}
+.hints{margin-top:12px;text-align:left}
+.hints div{background:var(--goldL);color:var(--navy);border-radius:12px;padding:10px 14px;margin-top:8px;font-size:18px}
+/* puzzles */
+table.cross{border-collapse:collapse;margin:8px 0}
+table.cross td{width:74px;height:74px;border:3px solid var(--ink);position:relative;padding:0}
+table.cross td.blk{background:var(--navy)}
+table.cross td.sh{background:var(--ice)}
+table.cross td sup{position:absolute;left:5px;top:3px;font-size:14px;color:var(--muted)}
+table.cross input{width:100%;height:100%;border:none;background:transparent;text-align:center;font-size:36px;font-weight:700;color:var(--navy)}
+.clues{display:grid;grid-template-columns:1fr 1fr;gap:6px 20px;font-size:21px}
+.clues h3{margin:6px 0;color:var(--iceD)}
+.qrow{display:flex;align-items:center;gap:10px;margin:8px 0;flex-wrap:wrap;font-size:22px}
+.qrow .lab{color:var(--iceD);font-weight:700;min-width:34px}
+.qrow input{width:120px;padding:8px 10px;border:2px solid #94A3B8;border-radius:10px;font-size:22px}
+.qrow input.let{width:54px;text-align:center;border-color:var(--red);font-weight:700;text-transform:uppercase}
+.key{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin-top:12px}
+.key div{background:var(--frost);border:2px solid #9CC9EA;border-radius:12px;text-align:center;padding:8px 4px;font-size:20px}
+.key b{display:block;font-size:28px;color:var(--navy);margin-top:4px}
+.msgRow{display:flex;gap:8px;margin-top:12px}
+.msgRow input{width:52px;height:56px;text-align:center;font-size:30px;font-weight:700;border:3px solid var(--red);border-radius:10px;text-transform:uppercase}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{border:3px solid var(--iceD);border-radius:16px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;background:#fff;font-size:26px;font-weight:700}
+.card small{display:block;font-size:14px;color:var(--muted);font-weight:400}
+.card .mark{width:56px;height:56px;border-radius:50%;border:3px solid var(--ink);font-size:30px;display:flex;align-items:center;justify-content:center;background:#fff}
+.card.yes{border-color:var(--green);background:#ECFDF3}
+.card.no{border-color:var(--red);background:#FEF2F2}
+.step{display:flex;gap:14px;align-items:flex-start;margin:10px 0;font-size:21px;line-height:1.35}
+.step .lab{color:var(--iceD);font-weight:700}
+.step input{width:120px;padding:8px;border:2px solid #94A3B8;border-radius:10px;font-size:22px;flex:none}
+.step span.q{flex:1}
+table.magic{border-collapse:collapse;margin:8px auto}
+table.magic td{width:120px;height:120px;border:4px solid var(--navy);text-align:center;font-size:34px;font-weight:700;color:var(--navy)}
+table.magic td.g{background:var(--ice)}
+table.magic input{width:100px;height:60px;text-align:center;font-size:28px;border:2px dashed #9CC9EA;border-radius:10px;color:var(--navy)}
+table.maze{border-collapse:collapse;margin:6px auto}
+table.maze td{width:112px;height:100px;border:2px solid #7FB2D8;background:var(--frost);text-align:center;vertical-align:middle;position:relative;font-size:21px;user-select:none}
+table.maze td .L{position:absolute;left:7px;top:4px;font-weight:700;color:var(--iceD);font-size:19px}
+table.maze td.on{background:#BFE3FA;box-shadow:inset 0 0 0 4px var(--iceD)}
+table.maze td.exit{background:var(--green);color:#fff;font-size:28px;font-weight:700}
+table.maze td.start::after{content:"START";position:absolute;right:5px;top:4px;background:var(--navy);color:#fff;font-size:12px;padding:2px 6px;border-radius:6px}
+.path{display:flex;gap:6px;margin-top:10px;align-items:center;flex-wrap:wrap}
+.path b{display:inline-flex;width:44px;height:48px;border:3px solid var(--red);border-radius:8px;align-items:center;justify-content:center;font-size:26px}
+table.murd{border-collapse:collapse;margin:4px 0 0 28px}
+table.murd td{width:64px;height:64px;position:relative;padding:0;text-align:center;vertical-align:middle}
+table.murd td svg{position:absolute;inset:6px;width:52px;height:52px;opacity:.9}
+table.murd td .who{position:relative;z-index:2;display:inline-flex;width:44px;height:44px;border-radius:50%;color:#fff;font-weight:700;font-size:24px;align-items:center;justify-content:center;box-shadow:0 0 0 3px #fff}
+.mwrap{position:relative;display:inline-block}
+.mwrap .rn{position:absolute;left:0;width:22px;text-align:center;color:var(--muted);font-weight:700}
+.mwrap .cn{position:absolute;top:-26px;text-align:center;width:64px;color:var(--muted);font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:17px;margin:10px 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:18px;height:14px;border:1px solid #333;display:inline-block}
+.sus{border:3px solid;border-radius:14px;padding:8px 12px;margin:7px 0;font-size:19px;line-height:1.35}
+.sus b{font-size:21px}
+.pick{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.pick button{width:54px;height:54px;border-radius:50%;color:#fff;font-weight:700;font-size:24px;opacity:.55}
+.pick button.sel{opacity:1;box-shadow:0 0 0 4px var(--navy)}
+.warn{color:var(--red);font-size:18px;min-height:24px}
+/* final */
+.tiles{display:flex;gap:14px;justify-content:center;margin:24px 0;flex-wrap:wrap}
+.tile{width:96px;height:110px;border-radius:16px;background:var(--goldL);border:4px solid var(--gold);font-size:62px;font-weight:700;color:var(--navy);display:flex;align-items:center;justify-content:center}
+.tile.used{opacity:.25}
+.fslot{width:96px;height:110px;border-radius:16px;border:4px solid var(--red);background:#fff;font-size:62px;font-weight:700;color:var(--navy);display:flex;align-items:center;justify-content:center}
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(5,20,35,.7);display:none;align-items:center;justify-content:center;z-index:20}
+.modal.on{display:flex}
+.modal .panel{max-width:640px;width:92%;text-align:center}
+.modal .row{display:flex;gap:12px;justify-content:center;margin-top:18px;flex-wrap:wrap}
+.btn{padding:12px 22px;border-radius:12px;font-size:21px;background:var(--navy);color:#fff}
+.btn.alt{background:#E5E7EB;color:var(--ink)}
+.btn.warnb{background:var(--red)}
+.pop{animation:pop .6s ease}
+@keyframes pop{0%{transform:scale(.4);opacity:0}70%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+.shake{animation:shake .45s}
+@keyframes shake{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+.win h1{font-size:76px}
+@media (max-width:1100px){.cols{grid-template-columns:1fr}.pad{position:static}.locks{grid-template-columns:repeat(2,1fr)}.key{grid-template-columns:repeat(4,1fr)}}
+@media (max-width:700px){.cards,.clues{grid-template-columns:1fr}table.maze td{width:62px;height:70px;font-size:15px}table.murd td{width:46px;height:46px}table.murd td svg{inset:4px;width:38px;height:38px}}
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+
+<!-- HOME -->
+<section class="screen on" id="home">
+  <div style="max-width:980px;margin:30px auto">
+    <div class="sub" style="margin:0">Eden Park · Year 4 maths · Junior mission</div>
+    <h1>OPERATION THAW</h1>
+    <div class="sub">Jack Frost's Seven Locks</div>
+    <p class="story">Jack Frost has frozen Santa's workshop solid. The sleigh is locked behind a door with a seven-letter password, and Christmas Eve is only hours away.</p>
+    <p class="story">Every lock hides a number from 1 to 26. Crack a lock and it gives you a letter. Find all seven letters, unscramble them, and thaw the sleigh.</p>
+    <p class="story" style="color:#9CC9EA">Work it out on paper first. Wrong numbers freeze a lock for 30 seconds. Your team has 2 hint tokens.</p>
+    <div style="margin-top:26px">
+      <input class="nameIn" id="teamName" maxlength="24" placeholder="Team name" autocomplete="off">
+    </div>
+    <div style="margin-top:20px;display:flex;gap:16px;flex-wrap:wrap">
+      <button class="big" id="startBtn">Start the mission</button>
+      <button class="big" id="resumeBtn" style="display:none;background:#9CC9EA">Carry on</button>
+      <button class="navb navReset" id="homeReset" style="display:none;align-self:center">Reset</button>
+    </div>
+  </div>
+</section>
+
+<!-- MAP -->
+<section class="screen" id="map">
+  <div class="top"><span class="team" id="teamLabel"></span><span class="pill" id="clock">00:00</span><span class="pill" id="hintLeft"></span><span style="flex:1"></span><div class="nav"><button class="navb navBack">&#8592; Back</button><button class="navb navHome">Home</button><button class="navb navReset">Reset</button><button class="navb teachBtn">Teacher</button></div><span style="width:30px"></span></div>
+  <div style="color:#9CC9EA;font-size:19px">Code tracker</div>
+  <div class="tracker" id="tracker"></div>
+  <div class="locks" id="locks"></div>
+</section>
+
+<!-- LOCK -->
+<section class="screen" id="lock">
+  <div class="lockHead"><div class="n" id="lkN"></div><div style="flex:1"><div class="k" id="lkK"></div><h2 id="lkT"></h2></div><div class="nav"><button class="navb navBack">&#8592; Back</button><button class="navb navHome">Home</button><button class="navb navReset">Reset</button></div><span style="width:30px"></span></div>
+  <div class="cols">
+    <div class="panel" id="lkBody"></div>
+    <div>
+      <div class="pad" id="pad">
+        <div class="shackle"></div>
+        <div class="body">
+          <div class="disp" id="disp">_ _</div>
+          <div class="keys" id="keys"></div>
+        </div>
+        <div class="msg" id="padMsg">Type your number, then press Open.</div>
+        <div class="ice" id="iceMsg"></div>
+        <button class="hintBtn" id="hintBtn">Use a hint token</button>
+        <div class="hints" id="hintList"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FINAL -->
+<section class="screen" id="final">
+  <div class="panel" style="max-width:1000px;margin:20px auto;text-align:center">
+    <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">The final lock</h2><div class="nav"><button class="navb dark navBack">&#8592; Back</button><button class="navb dark navHome">Home</button><button class="navb dark navReset">Reset</button></div></div>
+    <p class="intro">Tap your letters to put them in order. Tap a box to take a letter back out.</p>
+    <div class="tiles" id="slots"></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="msg" id="finMsg" style="color:var(--red)"></div>
+    <button class="big" id="thawBtn">Thaw the sleigh</button>
+  </div>
+</section>
+
+<!-- WIN -->
+<section class="screen win" id="win">
+  <div style="display:flex;justify-content:center;margin-top:10px"><div class="nav"><button class="navb navBack">&#8592; Back</button><button class="navb navHome">Home</button><button class="navb navReset">Reset</button></div></div>
+  <div style="max-width:980px;margin:30px auto;text-align:center">
+    <div class="sub">The sleigh is thawed!</div>
+    <h1>CHRISTMAS IS SAVED</h1>
+    <div class="tiles" id="winTiles"></div>
+    <p class="story" style="margin:20px auto" id="winText"></p>
+    <div class="panel" style="display:inline-block;margin-top:10px">
+      <div style="font-size:20px;color:var(--muted)">Show your teacher this code</div>
+      <div style="font-size:54px;font-weight:700;color:var(--navy);letter-spacing:4px" id="winCode"></div>
+    </div>
+  </div>
+</section>
+
+
+<div class="modal" id="modal"><div class="panel"><div id="mBody"></div><div class="row" id="mBtns"></div></div></div>
+
+<script>
+const D = {"locks": [{"type": "cross", "title": "The Frozen Crossnumber", "tag": "crossnumber", "skill": "Column + and − · × and ÷ · fractions of amounts", "intro": "Jack Frost has wiped the numbers off the control panel. Fill in the crossnumber: one digit per square. Across and down answers must agree, so they check each other.", "your": "Your number: add up the digits in the 4 shaded squares.", "grid": ["125#", "4368", "#724", "360#"], "shade": ["1,2", "1,3", "2,1", "2,2"], "nums": {"0,0": "1", "0,1": "2", "0,2": "3", "1,0": "4", "1,3": "5", "2,1": "6", "3,0": "7"}, "across": [["1", "1/4 of 500", 3], ["4", "5,000 − 632", 4], ["6", "181 × 4", 3], ["7", "9 × 40", 3]], "down": [["1", "84 ÷ 6", 2], ["2", "1,248 + 1,128", 4], ["3", "562 × 10", 4], ["5", "7 × 12", 2]], "hints": ["Start with the ones you can do in your head (7 Across, 5 Down, 3 Down), then use the crossing digits to check the others.", "1 Across: 1/4 of 500 means 500 ÷ 4. 4 Across: exchange across the zeros."]}, {"type": "cipher", "title": "The Snowflake Cipher", "tag": "code breaking", "skill": "Adding and subtracting fractions · fractions of amounts · decimals × 10", "intro": "Jack Frost's message is in code. Work out each calculation, find the answer in the snowflake key, and write its letter. Careful: some answers in the key are traps.", "your": "Your number: the message is a number word. Write it as a number.", "calcs": ["2/7 + 3/7", "1 − 3/8", "1/5 of 35", "3/4 of 20", "4.6 × 10", "3/10 + 5/10", "2/3 of 9", "56 ÷ 7"], "key": [["5/8", "O"], ["175", "Q"], ["46", "T"], ["8/20", "J"], ["5/7", "F"], ["3", "Y"], ["8", "N"], ["0.46", "V"], ["15", "R"], ["5/14", "K"], ["6", "E"], ["4/8", "Z"], ["7", "U"], ["4/5", "E"], ["8/10", "E"], ["5", "X"]], "hints": ["The message is a number word with 8 letters.", "When the denominators are the same, add the numerators only. 1 = 8/8."]}, {"type": "cards", "title": "The Elves' Homework", "tag": "spot the mistake", "skill": "Spot the mistake · times tables · fractions · decimals", "intro": "Ten elves did the sums, and some got them wrong. Tap a card once for correct, twice for wrong.", "your": "Your number: add up the answers on the CORRECT cards only.", "cards": [["36 ÷ 4", "9"], ["7 × 6", "48"], ["1/3 of 12", "4"], ["2/7 + 3/7", "5/14"], ["3/5 + 1/5", "4/5"], ["3/4 of 8", "2"], ["2/5 − 1/5", "1/5"], ["1,000 − 1", "900"], ["45 ÷ 9", "5"], ["0.5 × 10", "0.50"]], "hints": ["Five cards are correct.", "4/5 + 1/5 makes a whole one."]}, {"type": "steps", "title": "Rudolph's Carrots", "tag": "fraction of an amount", "skill": "Multiplication · fractions of amounts · multi-step problems", "intro": "The reindeer can't fly without their carrots. Work through the clues in order: each answer helps with the next one. Draw a bar model for every step.", "your": "Your number: your answer to f).", "steps": [["a)", "Santa has 8 bags of carrots. There are 28 carrots in each bag. How many carrots does he have?"], ["b)", "1/4 of the carrots go to the reindeer in the North Field. How many carrots is that?"], ["c)", "How many carrots are left?"], ["d)", "The hungry elves eat 1/3 of the carrots that are left. How many do they eat?"], ["e)", "How many carrots are left now?"], ["f)", "The last carrots are shared equally between Rudolph and the other 7 reindeer in the stable. How many carrots does each reindeer get?"]], "hints": ["a) 28 × 8: double, double, double.", "f) Rudolph AND 7 others: 8 reindeer, not 7."]}, {"type": "magic", "title": "The Magic Snowflake", "tag": "magic square", "skill": "Four operations · fractions of amounts · adding", "intro": "Every row, column and diagonal of this square adds up to the same total. Some squares show a calculation: work it out first. Jack Frost has melted five numbers. Find them.", "your": "Your number: the magic total.", "given": {"0,0": "1/3 of 6", "0,1": "49 ÷ 7", "1,1": "1/4 of 20", "2,1": "0.3 × 10"}, "hint": "Start with the middle column: it has no gaps.", "extra": "Super-cooled challenge: double every number. Is it still magic? What is the new total?", "hints": ["Work out the four calculations first.", "The middle column has no gaps: add it to find the total."]}, {"type": "maze", "title": "The Ice Maze", "tag": "odd or even?", "skill": "Times tables · division · fractions of amounts · odd and even", "intro": "Only step on a square if its answer is an EVEN number. Start at START, tap squares up, down, left or right (never diagonally) until you reach EXIT.", "your": "Your number: your letters spell a number word. Write it as a number.", "cells": [[["7 × 8", "T"], ["63 ÷ 7", "B"], ["1/4 of 36", "K"], ["5 × 7", "D"], ["0.9 × 10", "G"]], [["36 ÷ 6", "H"], ["1/2 of 28", "I"], ["0.6 × 10", "R"], ["200 − 87", "O"], ["9 × 9", "L"]], [["64 ÷ 8", "S"], ["1/5 of 45", "M"], ["345 + 127", "T"], ["123 + 456", "C"], ["72 ÷ 8", "P"]], [["3 × 11", "W"], ["1/2 of 30", "Y"], ["9 × 4", "E"], ["1/3 of 30", "E"], ["500 − 248", "N"]], [["0.7 × 10", "V"], ["1,000 − 1", "Z"], ["3/4 of 16", "A"], ["6 × 9 + 1", "Q"], ["", ""]]], "hints": ["Even numbers end in 0, 2, 4, 6 or 8.", "The word is a number between 10 and 20."]}, {"type": "murd", "title": "Who Stole the Star?", "tag": "Murdoku", "skill": "Fractions of amounts · division · decimals · subtraction", "intro": "Santa's golden Star has gone! One elf per row. One elf per column. Just like sudoku. Work out each elf's row or column, place them, then find the Star and the thief.", "your": "Your number: the ROW that the thief is in.", "rooms": ["GGGWWW", "GGKKWW", "SGKKWW", "SSKPPW", "SSSPPP", "SRRRPP"], "fill": {"G": "#fde2cf", "W": "#fcf3c4", "K": "#d8f0dc", "S": "#e4ddf7", "P": "#d6e8f8", "R": "#f9d7e6"}, "roomList": [["G", "Grotto", "#fde2cf"], ["W", "Workshop", "#fcf3c4"], ["K", "Kitchen", "#d8f0dc"], ["S", "Sleigh Shed", "#e4ddf7"], ["P", "Post Room", "#d6e8f8"], ["R", "Reindeer Stables", "#f9d7e6"]], "obj": {"5,3": "rug", "0,2": "chair", "1,4": "bed", "3,5": "bed", "5,2": "shelf", "0,1": "chair", "1,3": "bed", "1,5": "bed", "0,5": "chair", "0,4": "bed", "2,0": "bed", "3,3": "table", "5,0": "rug", "4,1": "plant"}, "can": [["chair", "chair"], ["rug", "rug"], ["bed", "bed"], [null, "empty floor"]], "cannot": [["table", "table"], ["plant", "plant"], ["box", "box"], ["shelf", "bookshelf"]], "sus": [["Amira", "Stood on empty floor.", "Her row = 1/6 of 30"], ["Ben", "Stood on a rug.", "His column = 32 ÷ 8"], ["Cleo", "Sat on a chair.", "Her column = 30 ÷ 10"], ["Dev", "Lay on a bed.", "His row = 250 − 248"], ["Effie", "Lay on a bed.", "Her row = 1/5 of 20"]], "hints": ["Do the five calculations first: each tells you a row or a column.", "Place the elf whose clue leaves only one square, then cross off that row and column."]}], "hash": ["1q3v9dw", "60h0qb", "tgykr3", "jhbk21", "wfiart", "k3txwu", "1ey4s00"], "enc": [50, 43, 54, 43, 42, 40, 36], "finalHash": "fmi1zk", "adminHash": "19amt41", "store": "thawy4_"};
+// ---------- helpers ----------
+const $ = (id) => document.getElementById(id);
+const fx = (s) => String(s).replace(/(\d+) ([\d,]+)\/(\d+)/g, '$1&nbsp;<span class="fr"><i>$2</i><i>$3</i></span>').replace(/([\d,]+)\/(\d+)/g, '<span class="fr"><i>$1</i><i>$2</i></span>');
+function h(s) { let x = 2166136261; for (const ch of s) { x ^= ch.codePointAt(0); x = Math.imul(x, 16777619) >>> 0; } return x.toString(36); }
+const L = (n) => String.fromCharCode(64 + n);
+const store = { get(k, d) { try { const v = localStorage.getItem(D.store + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(D.store + k, JSON.stringify(v)); } catch (e) {} } };
+let S = store.get("state", null);
+const fresh = () => ({ team: "", start: 0, done: {}, hints: 2, seen: {}, frozen: {}, work: {}, finish: 0 });
+function save() { store.set("state", S); }
+let here = "home";
+function show(id) { here = id; document.querySelectorAll(".screen").forEach((e) => e.classList.toggle("on", e.id === id)); window.scrollTo(0, 0); }
+function modal(html, btns) { $("mBody").innerHTML = html; const r = $("mBtns"); r.innerHTML = ""; btns.forEach(([t, cls, fn]) => { const b = document.createElement("button"); b.className = "btn " + (cls || ""); b.textContent = t; b.onclick = () => { if (!fn || fn() !== false) $("modal").classList.remove("on"); }; r.appendChild(b); }); $("modal").classList.add("on"); }
+const mmss = (ms) => { const t = Math.max(0, Math.floor(ms / 1000)); return String(Math.floor(t / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0"); };
+
+// ---------- home ----------
+function homeButtons() { const has = !!(S && S.start); $("resumeBtn").style.display = has ? "" : "none"; $("homeReset").style.display = has ? "" : "none"; if (has) $("teamName").value = S.team; }
+homeButtons();
+function goHome() { homeButtons(); show("home"); }
+function askHome() { modal("<h2>Go to the home screen?</h2><p>Your letters, hints, working and timer are all saved. Press <b>Carry on</b> to come back.</p>", [["Yes, go home", "", goHome], ["Stay here", "alt"]]); }
+function askBack() {
+  if (here === "map") return askHome();
+  modal(`<h2>Go back to the locks?</h2><p>${here === "lock" ? "Your working on this lock is saved." : here === "final" ? "Your letters are saved. You can come back to the final lock." : "You can still see your locks."}</p>`, [["Yes, go back", "", () => openMap()], ["Stay here", "alt"]]);
+}
+function askReset() {
+  modal("<h2>Reset the whole mission?</h2><p>This deletes the team name, every letter, all your working, your hints and the timer on this iPad. It can't be undone.</p>", [["Reset everything", "warnb", () => {
+    setTimeout(() => modal("<h2>Are you really sure?</h2><p>All seven locks will freeze again and you start from the beginning.</p>", [["Yes, reset", "warnb", () => { S = null; try { localStorage.removeItem(D.store + "state"); } catch (e) {} $("teamName").value = ""; goHome(); }], ["No, keep it", "alt"]]), 60);
+  }], ["Cancel", "alt"]]);
+}
+document.querySelectorAll(".navBack").forEach((b) => b.onclick = askBack);
+document.querySelectorAll(".navHome").forEach((b) => b.onclick = askHome);
+document.querySelectorAll(".navReset").forEach((b) => b.onclick = askReset);
+$("startBtn").onclick = () => {
+  const n = $("teamName").value.trim();
+  if (!n) { $("teamName").classList.add("shake"); setTimeout(() => $("teamName").classList.remove("shake"), 500); $("teamName").focus(); return; }
+  const go = () => { S = fresh(); S.team = n; S.start = Date.now(); save(); openMap(); };
+  if (S && S.start) modal("<h2>Start a new mission?</h2><p>This iPad already has a mission in progress" + (S.team ? " for <b>" + S.team + "</b>" : "") + ". Starting again wipes its letters, working, hints and timer. To keep it, press Cancel, then Carry on.</p>", [["Start again", "warnb", go], ["Cancel", "alt"]]);
+  else go();
+};
+$("resumeBtn").onclick = () => { if (!S) return; if (S.finish) showWin(); else openMap(); };
+
+// ---------- map ----------
+function openMap() {
+  $("teamLabel").textContent = S.team;
+  $("hintLeft").textContent = "Hint tokens: " + S.hints;
+  const tr = $("tracker"); tr.innerHTML = "";
+  D.locks.forEach((lk, i) => { const n = S.done[i]; tr.insertAdjacentHTML("beforeend", `<div class="slot ${n ? "got" : ""}">Lock ${i + 1}<b>${n ? L(n) : "?"}</b></div>`); });
+  const g = $("locks"); g.innerHTML = "";
+  D.locks.forEach((lk, i) => {
+    const n = S.done[i];
+    const b = document.createElement("button");
+    b.className = "lockTile" + (n ? " done" : ""); if (n) b.dataset.letter = L(n);
+    b.innerHTML = `<span class="n">${i + 1}</span><div class="t">${lk.title}</div><div class="k">${n ? "Cracked! Number " + n : lk.tag}</div>`;
+    b.onclick = () => openLock(i);
+    g.appendChild(b);
+  });
+  const all = D.locks.every((_, i) => S.done[i]);
+  const f = document.createElement("button");
+  f.className = "lockTile final" + (all ? "" : " locked");
+  f.innerHTML = `<div class="t" style="margin-top:0">The final lock</div><div class="k">${all ? "All seven letters found. Unscramble them!" : "Crack all seven locks first."}</div>`;
+  f.onclick = () => { if (all) openFinal(); else modal("<h2>Not yet!</h2><p>The final lock needs all seven letters.</p>", [["OK"]]); };
+  g.appendChild(f);
+  show("map");
+}
+setInterval(() => { if (S && S.start && $("clock")) $("clock").textContent = mmss((S.finish || Date.now()) - S.start); }, 500);
+
+// ---------- lock screen ----------
+let cur = -1, entry = "";
+function openLock(i) {
+  cur = i; entry = "";
+  const lk = D.locks[i];
+  $("lkN").textContent = i + 1; $("lkT").textContent = lk.title; $("lkK").textContent = "LOCK " + (i + 1) + " · " + lk.skill;
+  $("lkBody").innerHTML = `<p class="intro">${fx(lk.intro)}</p><div id="pz"></div><div class="yournum">${fx(lk.your)}</div>`;
+  RENDER[lk.type](lk, $("pz"), i);
+  buildPad(); renderHints(); show("lock");
+}
+function work(i) { if (!S.work[i]) S.work[i] = {}; return S.work[i]; }
+function bindInput(el, i, key) { const w = work(i); if (w[key] !== undefined) el.value = w[key]; el.addEventListener("input", () => { w[key] = el.value; save(); }); }
+
+function buildPad() {
+  const k = $("keys"); k.innerHTML = "";
+  ["1", "2", "3", "4", "5", "6", "7", "8", "9", "Clear", "0", "Open"].forEach((t) => {
+    const b = document.createElement("button"); b.textContent = t;
+    if (t === "Open") b.className = "go"; if (t === "Clear") b.className = "clr";
+    b.onclick = () => press(t); k.appendChild(b);
+  });
+  const done = S.done[cur];
+  $("pad").classList.toggle("open", !!done);
+  $("disp").textContent = done ? L(done) : "_ _";
+  $("padMsg").innerHTML = done ? `Cracked! Your number was ${done}, so your letter is <b>${L(done)}</b>.` : "Type your number, then press Open.";
+  tickFreeze();
+}
+function frozenLeft() { return Math.max(0, (S.frozen[cur] || 0) - Date.now()); }
+function tickFreeze() {
+  const left = frozenLeft();
+  $("pad").classList.toggle("frozen", left > 0);
+  $("iceMsg").textContent = left > 0 ? `Frozen by Jack Frost! Thawing in ${Math.ceil(left / 1000)} seconds… Check your working.` : "";
+}
+setInterval(() => { if ($("lock").classList.contains("on")) tickFreeze(); }, 300);
+function press(t) {
+  if (S.done[cur] || frozenLeft() > 0) return;
+  if (t === "Clear") entry = "";
+  else if (t === "Open") return tryOpen();
+  else if (entry.length < 2) entry += t;
+  $("disp").textContent = entry || "_ _";
+}
+function tryOpen() {
+  const n = parseInt(entry, 10);
+  if (!n) return;
+  if (n < 1 || n > 26) { $("padMsg").textContent = "Numbers go from 1 to 26."; entry = ""; $("disp").textContent = "_ _"; return; }
+  if (h("thaw|" + cur + "|" + n) === D.hash[cur]) {
+    S.done[cur] = n; save();
+    $("pad").classList.add("open");
+    $("disp").innerHTML = `<span class="pop">${L(n)}</span>`;
+    $("padMsg").innerHTML = `The lock opens! Number ${n} = letter <b>${L(n)}</b>. It's in your code tracker.`;
+    burst();
+  } else {
+    S.frozen[cur] = Date.now() + 30000; save();
+    $("pad").classList.add("shake"); setTimeout(() => $("pad").classList.remove("shake"), 500);
+    entry = ""; $("disp").textContent = "_ _";
+    $("padMsg").textContent = "That number doesn't open this lock.";
+    tickFreeze();
+  }
+}
+function renderHints() {
+  const seen = S.seen[cur] || 0, hs = D.locks[cur].hints;
+  $("hintList").innerHTML = hs.slice(0, seen).map((t, i) => `<div><b>Hint ${i + 1}:</b> ${fx(t)}</div>`).join("");
+  const b = $("hintBtn");
+  b.style.display = seen >= hs.length || S.done[cur] ? "none" : "";
+  b.textContent = `Use a hint token (${S.hints} left)`;
+}
+$("hintBtn").onclick = () => {
+  if (S.hints <= 0) { modal("<h2>No hint tokens left</h2><p>Ask your teacher, or check each other's working.</p>", [["OK"]]); return; }
+  modal(`<h2>Use a hint token?</h2><p>Your team has ${S.hints} left for the whole mission.</p>`, [["Yes, use one", "", () => { S.hints--; S.seen[cur] = (S.seen[cur] || 0) + 1; save(); renderHints(); }], ["No", "alt"]]);
+};
+
+// ---------- puzzle renderers ----------
+const RENDER = {
+  cross(lk, el, i) {
+    let t = '<table class="cross">';
+    lk.grid.forEach((row, r) => { t += "<tr>"; [...row].forEach((ch, c) => {
+      if (ch === "#") t += '<td class="blk"></td>';
+      else { const num = lk.nums[r + "," + c]; t += `<td class="${lk.shade.includes(r + "," + c) ? "sh" : ""}">${num ? "<sup>" + num + "</sup>" : ""}<input inputmode="numeric" maxlength="1" data-k="c${r}_${c}"></td>`; }
+    }); t += "</tr>"; });
+    t += "</table>";
+    const cl = (h, arr) => `<div><h3>${h}</h3>${arr.map(([n, q, k]) => `<div><b>${n}</b>&nbsp; ${fx(q)} <small style="color:#6b7280">(${k} digits)</small></div>`).join("")}</div>`;
+    el.innerHTML = `${t}<div class="clues" style="margin-top:12px">${cl("Across", lk.across)}${cl("Down", lk.down)}</div>`;
+    el.querySelectorAll("input").forEach((x) => { bindInput(x, i, x.dataset.k); x.addEventListener("input", () => { x.value = x.value.replace(/\D/g, "").slice(-1); work(i)[x.dataset.k] = x.value; save(); }); });
+  },
+  cipher(lk, el, i) {
+    let t = lk.calcs.map((q, k) => `<div class="qrow"><span class="lab">${k + 1})</span><span style="min-width:150px">${fx(q)} =</span><input data-k="a${k}" placeholder="answer"><input class="let" maxlength="1" data-k="l${k}"></div>`).join("");
+    t += '<h3 style="color:var(--iceD);margin:14px 0 4px">Snowflake key</h3><div class="key">' + lk.key.map(([a, l]) => `<div>${fx(a)}<b>${l}</b></div>`).join("") + "</div>";
+    t += '<div style="margin-top:14px;font-weight:700;color:var(--navy)">The message:</div><div class="msgRow" id="msgRow"></div>';
+    el.innerHTML = t;
+    const mr = el.querySelector("#msgRow");
+    const sync = () => { mr.innerHTML = lk.calcs.map((_, k) => `<input readonly value="${(work(i)["l" + k] || "").toUpperCase()}">`).join(""); };
+    el.querySelectorAll("input[data-k]").forEach((x) => { bindInput(x, i, x.dataset.k); x.addEventListener("input", sync); });
+    sync();
+  },
+  cards(lk, el, i) {
+    el.innerHTML = '<div class="cards">' + lk.cards.map(([q, a], k) => `<button class="card" data-k="m${k}"><span><small>Elf ${k + 1}</small>${fx(q + " = " + a)}</span><span class="mark"></span></button>`).join("") + "</div>";
+    el.querySelectorAll(".card").forEach((b) => {
+      const paint = () => { const v = work(i)[b.dataset.k] || ""; b.classList.toggle("yes", v === "y"); b.classList.toggle("no", v === "n"); b.querySelector(".mark").textContent = v === "y" ? "✔" : v === "n" ? "✘" : ""; };
+      b.onclick = () => { const w = work(i), v = w[b.dataset.k] || ""; w[b.dataset.k] = v === "" ? "y" : v === "y" ? "n" : ""; save(); paint(); };
+      paint();
+    });
+  },
+  steps(lk, el, i) {
+    el.innerHTML = lk.steps.map(([l, q], k) => `<div class="step"><span class="lab">${l}</span><span class="q">${fx(q)}</span><input data-k="s${k}" inputmode="decimal"></div>`).join("");
+    el.querySelectorAll("input").forEach((x) => bindInput(x, i, x.dataset.k));
+  },
+  magic(lk, el, i) {
+    let t = '<table class="magic">';
+    for (let r = 0; r < 3; r++) { t += "<tr>"; for (let c = 0; c < 3; c++) { const g = lk.given[r + "," + c]; t += g ? `<td class="g">${fx(g)}</td>` : `<td><input data-k="m${r}${c}"></td>`; } t += "</tr>"; }
+    t += "</table>";
+    t += `<p style="color:var(--muted);font-size:18px">${lk.hint}</p><div class="qrow">The magic total is <input data-k="tot"></div><p class="intro" style="margin-top:12px">${fx(lk.extra)}</p><div class="qrow">New total: <input data-k="ext"></div>`;
+    el.innerHTML = t;
+    el.querySelectorAll("input").forEach((x) => bindInput(x, i, x.dataset.k));
+  },
+  maze(lk, el, i) {
+    let t = '<table class="maze">';
+    for (let r = 0; r < 5; r++) { t += "<tr>"; for (let c = 0; c < 5; c++) {
+      if (r === 4 && c === 4) { t += '<td class="exit" data-rc="4,4">EXIT</td>'; continue; }
+      const [q, l] = lk.cells[r][c]; t += `<td data-rc="${r},${c}" class="${r === 0 && c === 0 ? "start" : ""}"><span class="L">${l}</span>${fx(q)}</td>`;
+    } t += "</tr>"; }
+    t += '</table><div class="path"><span style="font-weight:700;color:var(--navy)">Your letters:</span><span id="pl"></span><button class="btn alt" id="undo" style="margin-left:auto">Undo</button><button class="btn alt" id="clr">Clear</button></div>';
+    el.innerHTML = t;
+    const w = work(i); if (!w.path) w.path = [];
+    const adj = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) === 1;
+    const paint = () => {
+      el.querySelectorAll("td[data-rc]").forEach((td) => td.classList.toggle("on", w.path.includes(td.dataset.rc)));
+      el.querySelector("#pl").innerHTML = w.path.filter((p) => p !== "4,4").map((p) => { const [r, c] = p.split(",").map(Number); return `<b>${lk.cells[r][c][1]}</b>`; }).join("");
+    };
+    el.querySelectorAll("td[data-rc]").forEach((td) => td.onclick = () => {
+      const rc = td.dataset.rc, p = rc.split(",").map(Number);
+      if (w.path.includes("4,4")) return;
+      if (!w.path.length) { if (rc !== "0,0") return; }
+      else { const last = w.path[w.path.length - 1].split(",").map(Number); if (!adj(last, p) || w.path.includes(rc)) return; }
+      w.path.push(rc); save(); paint();
+    });
+    el.querySelector("#undo").onclick = () => { w.path.pop(); save(); paint(); };
+    el.querySelector("#clr").onclick = () => { w.path = []; save(); paint(); };
+    paint();
+  },
+  murd(lk, el, i) {
+    const cols = ["#E8590C", "#1D6FB8", "#0E9F8E", "#7C3AED", "#D97706"];
+    const w = work(i); if (!w.place) w.place = {};
+    let sel = null;
+    const R = lk.rooms;
+    let t = '<div class="legend">' + lk.roomList.map(([k, n, f]) => `<span><i style="background:${f}"></i>${n}</span>`).join("") + "</div>";
+    t += '<div class="legend"><span style="color:var(--green);font-weight:700">Can stand on:</span>' + lk.can.map(([k, n]) => `<span>${k ? ICON[k] ? '<svg viewBox="0 0 20 20" width="26" height="26">' + ICON[k] + "</svg>" : "" : '<i style="background:#fff;width:22px;height:22px"></i>'} ${n}</span>`).join("") + "</div>";
+    t += '<div class="legend"><span style="color:var(--red);font-weight:700">Cannot:</span>' + lk.cannot.map(([k, n]) => `<span><svg viewBox="0 0 20 20" width="26" height="26">${ICON[k]}</svg> ${n}</span>`).join("") + "</div>";
+    t += '<div class="mwrap" style="margin-top:30px"><table class="murd">';
+    for (let r = 0; r < 6; r++) { t += "<tr>"; for (let c = 0; c < 6; c++) {
+      const rm = R[r][c], f = lk.fill[rm];
+      const b = (dr, dc) => { const rr = r + dr, cc = c + dc; return rr < 0 || rr > 5 || cc < 0 || cc > 5 || R[rr][cc] !== rm ? "4px solid #1F2937" : "1px solid #A8B0B8"; };
+      const o = lk.obj[r + "," + c];
+      t += `<td data-rc="${r},${c}" style="background:${f};border-top:${b(-1, 0)};border-bottom:${b(1, 0)};border-left:${b(0, -1)};border-right:${b(0, 1)}">${o ? '<svg viewBox="0 0 20 20">' + ICON[o] + "</svg>" : ""}<span class="whoS"></span></td>`;
+    } t += "</tr>"; }
+    t += "</table>";
+    for (let k = 0; k < 6; k++) t += `<div class="rn" style="top:${20 + k * 64}px">${k + 1}</div><div class="cn" style="left:${28 + k * 64}px">${k + 1}</div>`;
+    t += "</div>";
+    t += '<div class="pick" id="pick"></div><div class="warn" id="mwarn"></div>';
+    t += lk.sus.map(([n, clue, calc], k) => `<div class="sus" style="border-color:${cols[k]}"><b style="color:${cols[k]}">${n}</b> ${clue}<br><b>${fx(calc)}</b></div>`).join("");
+    t += '<div class="sus" style="border-color:#C8961E;background:#FDF1C7"><b>The Star</b> is hidden in the last free square. The thief is the only elf in the same room as the Star.</div>';
+    el.innerHTML = t;
+    const who = [...lk.sus.map(([n], k) => [n[0], cols[k]]), ["★", "#C8961E"]];
+    const pick = el.querySelector("#pick");
+    const paintPick = () => { pick.innerHTML = ""; who.forEach(([l, c]) => { const b = document.createElement("button"); b.textContent = l; b.style.background = c; if (sel === l) b.className = "sel"; b.onclick = () => { sel = sel === l ? null : l; paintPick(); }; pick.appendChild(b); }); pick.insertAdjacentHTML("beforeend", '<span style="align-self:center;color:var(--muted);font-size:17px">Pick a letter, then tap a square. Tap again to remove.</span>'); };
+    const paint = () => {
+      el.querySelectorAll("td[data-rc]").forEach((td) => { const v = w.place[td.dataset.rc]; const s = td.querySelector(".whoS"); const c = who.find((x) => x[0] === v); s.innerHTML = v ? `<span class="who" style="background:${c[1]}">${v}</span>` : ""; });
+      const rows = {}, colsU = {}; let bad = "";
+      Object.entries(w.place).forEach(([rc, v]) => { const [r, c] = rc.split(","); if (rows[r]) bad = "Two people in row " + (+r + 1) + "!"; if (colsU[c]) bad = "Two people in column " + (+c + 1) + "!"; rows[r] = colsU[c] = 1; });
+      el.querySelector("#mwarn").textContent = bad;
+    };
+    el.querySelectorAll("td[data-rc]").forEach((td) => td.onclick = () => {
+      const rc = td.dataset.rc;
+      if (w.place[rc]) { delete w.place[rc]; }
+      else if (sel) { Object.keys(w.place).forEach((k) => { if (w.place[k] === sel) delete w.place[k]; }); w.place[rc] = sel; }
+      save(); paint();
+    });
+    paintPick(); paint();
+  },
+};
+const ICON = {
+  chair: '<rect x="5" y="3" width="2.4" height="9" fill="#B7793F" stroke="#7A4B22" stroke-width=".6"/><rect x="5" y="10" width="10" height="2.4" fill="#B7793F" stroke="#7A4B22" stroke-width=".6"/><line x1="6" y1="12" x2="6" y2="18" stroke="#7A4B22" stroke-width="1.2"/><line x1="14" y1="12" x2="14" y2="18" stroke="#7A4B22" stroke-width="1.2"/>',
+  rug: '<rect x="2" y="5" width="16" height="10" fill="#C2410C" stroke="#7C2D12"/><rect x="4.5" y="7" width="11" height="6" fill="none" stroke="#FDE68A"/><path d="M3 5V3M6.5 5V3M10 5V3M13.5 5V3M17 5V3M3 15v2M6.5 15v2M10 15v2M13.5 15v2M17 15v2" stroke="#7C2D12"/>',
+  bed: '<rect x="3" y="2" width="14" height="16" fill="#93C5FD" stroke="#1E3A8A"/><rect x="5" y="3.5" width="10" height="3.5" fill="#fff" stroke="#1E3A8A" stroke-width=".6"/><rect x="3" y="9" width="14" height="9" fill="#3B82F6" stroke="#1E3A8A"/>',
+  table: '<rect x="2" y="7" width="16" height="3" fill="#B7793F" stroke="#7A4B22"/><line x1="4" y1="10" x2="4" y2="18" stroke="#7A4B22" stroke-width="1.6"/><line x1="16" y1="10" x2="16" y2="18" stroke="#7A4B22" stroke-width="1.6"/>',
+  plant: '<path d="M6 11h8l-1.6 7H7.6z" fill="#B45309" stroke="#78350F"/><circle cx="10" cy="6" r="3.6" fill="#16A34A" stroke="#14532D"/><circle cx="6.6" cy="8.4" r="2.8" fill="#16A34A" stroke="#14532D"/><circle cx="13.4" cy="8.4" r="2.8" fill="#16A34A" stroke="#14532D"/>',
+  box: '<rect x="3" y="3" width="14" height="14" fill="#E7C590" stroke="#8A5A2B"/><path d="M3 3l14 14M17 3L3 17" stroke="#8A5A2B"/>',
+  shelf: '<rect x="3" y="2" width="14" height="16" fill="#B7793F" stroke="#7A4B22"/><rect x="4.5" y="3.5" width="11" height="6" fill="#F5E6D3"/><rect x="4.5" y="10.5" width="11" height="6" fill="#F5E6D3"/><path d="M6 4v5M8.5 4v5M11 4v5M13.5 4v5" stroke="#DC2626" stroke-width="1.6"/><path d="M6 11v5M8.5 11v5M11 11v5M13.5 11v5" stroke="#2563EB" stroke-width="1.6"/>',
+};
+
+// ---------- final lock ----------
+let fin = [];
+function openFinal() {
+  fin = [];
+  const letters = D.locks.map((_, i) => L(S.done[i]));
+  const draw = () => {
+    $("slots").innerHTML = ""; $("tiles").innerHTML = "";
+    for (let k = 0; k < 7; k++) { const b = document.createElement("button"); b.className = "fslot"; b.textContent = fin[k] !== undefined ? letters[fin[k]] : ""; b.onclick = () => { if (fin[k] !== undefined) { fin.splice(k, 1); draw(); } }; $("slots").appendChild(b); }
+    letters.forEach((l, k) => { const b = document.createElement("button"); b.className = "tile" + (fin.includes(k) ? " used" : ""); b.textContent = l; b.onclick = () => { if (!fin.includes(k) && fin.length < 7) { fin.push(k); draw(); } }; $("tiles").appendChild(b); });
+  };
+  draw(); $("finMsg").textContent = ""; show("final");
+}
+$("thawBtn").onclick = () => {
+  const left = Math.max(0, (S.frozen.final || 0) - Date.now());
+  if (left > 0) { $("finMsg").textContent = `Frozen! Try again in ${Math.ceil(left / 1000)} seconds.`; return; }
+  if (fin.length < 7) { $("finMsg").textContent = "Use all seven letters."; return; }
+  const letters = D.locks.map((_, i) => L(S.done[i]));
+  const word = fin.map((k) => letters[k]).join("");
+  if (h("thaw|final|" + word) === D.finalHash) { S.finish = Date.now(); S.word = word; save(); showWin(); }
+  else { S.frozen.final = Date.now() + 30000; save(); $("slots").classList.add("shake"); setTimeout(() => $("slots").classList.remove("shake"), 500); $("finMsg").textContent = "The sleigh stays frozen. That isn't the password. Try again in 30 seconds."; }
+};
+function showWin() {
+  const word = S.word || "";
+  $("winTiles").innerHTML = [...word].map((l) => `<div class="tile pop">${l}</div>`).join("");
+  $("winText").textContent = `${S.team} thawed the sleigh in ${mmss(S.finish - S.start)}. Jack Frost will have to try again next year!`;
+  $("winCode").textContent = "THAW-" + (parseInt(h(S.team.toUpperCase() + "|" + Math.floor((S.finish - S.start) / 1000)), 36) % 9000 + 1000);
+  show("win"); burst(true);
+}
+
+// ---------- teacher ----------
+document.querySelectorAll(".teachBtn").forEach((tb) => tb.onclick = () => {
+  modal('<h2>Teacher</h2><p>Enter the teacher password.</p><input id="tp" type="password" class="nameIn" style="width:80%">', [["Enter", "", () => {
+    if (h("thaw|admin|" + $("tp").value.trim().toLowerCase()) !== D.adminHash) { $("tp").classList.add("shake"); setTimeout(() => $("tp").classList.remove("shake"), 500); return false; }
+    setTimeout(teacherPanel, 50);
+  }], ["Cancel", "alt"]]);
+  setTimeout(() => $("tp") && $("tp").focus(), 50);
+});
+function teacherPanel() {
+  const opts = D.locks.map((lk, i) => `<option value="${i}">Lock ${i + 1}: ${lk.title}${S.done[i] ? " (done)" : ""}</option>`).join("");
+  modal(`<h2>Teacher tools</h2><p style="font-size:18px">Team: ${S.team || "-"} · Hints left: ${S.hints} · Locks: ${Object.keys(S.done).length}/7</p>
+    <select id="tsel" style="font-size:20px;padding:8px;border-radius:10px;max-width:100%">${opts}</select>
+    <p style="font-size:17px;color:#4B5563">Check a finish code: <input id="tcode" style="width:120px;font-size:18px"> mins <input id="tmin" style="width:60px;font-size:18px"> secs <input id="tsec" style="width:60px;font-size:18px"> team <input id="tteam" style="width:140px;font-size:18px"> <span id="tres"></span></p>`,
+    [["Skip this lock", "", () => { const i = +$("tsel").value; S.done[i] = D.enc[i] ^ 37; save(); if ($("map").classList.contains("on")) openMap(); if (cur === i && $("lock").classList.contains("on")) openLock(i); }],
+     ["Unfreeze all", "", () => { S.frozen = {}; save(); }],
+     ["Reset hints to 2", "", () => { S.hints = 2; save(); if ($("map").classList.contains("on")) openMap(); if ($("lock").classList.contains("on")) renderHints(); }],
+     ["Check code", "alt", () => { const t = (+$("tmin").value || 0) * 60 + (+$("tsec").value || 0); const ok = ("THAW-" + (parseInt(h($("tteam").value.trim().toUpperCase() + "|" + t), 36) % 9000 + 1000)) === $("tcode").value.trim().toUpperCase(); $("tres").textContent = ok ? "genuine" : "doesn't match"; return false; }],
+     ["Wipe this iPad", "warnb", () => { setTimeout(() => modal("<h2>Wipe everything?</h2><p>This clears the team, letters and timer on this iPad.</p>", [["Wipe", "warnb", () => { S = fresh(); save(); location.reload(); }], ["Cancel", "alt"]]), 50); }],
+     ["Close", "alt"]]);
+}
+
+// ---------- snow ----------
+const cv = $("snow"), cx = cv.getContext("2d"); let flakes = [], burstT = 0;
+function size() { cv.width = innerWidth; cv.height = innerHeight; }
+addEventListener("resize", size); size();
+for (let k = 0; k < 70; k++) flakes.push({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: 1 + Math.random() * 3, s: .3 + Math.random() * .9, g: 0 });
+function burst(big) { const n = big ? 220 : 60; for (let k = 0; k < n; k++) flakes.push({ x: innerWidth / 2, y: innerHeight / 3, r: 2 + Math.random() * 4, s: 0, vx: (Math.random() - .5) * 14, vy: (Math.random() - .8) * 12, g: 1, gold: Math.random() < .5, life: 140 + Math.random() * 80 }); }
+(function loop() {
+  cx.clearRect(0, 0, cv.width, cv.height);
+  flakes = flakes.filter((f) => !f.g || f.life-- > 0);
+  for (const f of flakes) {
+    if (f.g) { f.x += f.vx; f.y += f.vy; f.vy += .25; f.vx *= .99; }
+    else { f.y += f.s; f.x += Math.sin(f.y / 40) * .3; if (f.y > cv.height) { f.y = -5; f.x = Math.random() * cv.width; } }
+    cx.fillStyle = f.gold ? "#F2C94C" : "rgba(255,255,255,.8)"; cx.beginPath(); cx.arc(f.x, f.y, f.r, 0, 6.3); cx.fill();
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
