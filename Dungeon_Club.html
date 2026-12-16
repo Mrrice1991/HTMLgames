@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dungeon Club</title>
+<meta name="claude:search" content="An adventure maker for a children's tabletop fantasy role-playing club. A child Dungeon Master generates a one-shot dungeon from a code, reads each room aloud, runs choices and dice checks, talks as characters and runs turn-by-turn fights with health tracking. Also builds a party from classes and races, rolls dice and prints hero sheets and a DM booklet. Dark dungeon look with parchment cards.">
+<style>
+:root{color-scheme:dark;--bg:#16130f;--ink:#f3ead7;--mut:#c2b59c;--par:#f5ead2;--pin:#2a2016;--set:#8a6d3b;--gold:#e8b949;--red:#c9533c;--grn:#4f9a5c;--line:#3a332a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#16130f radial-gradient(ellipse at 50% -10%,#3a3024,#16130f 65%) fixed;color:var(--ink);font:17px/1.5 "Sassoon Infant","Sassoon Primary","Comic Sans MS","Chalkboard SE",system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+button,input,select{font:inherit}
+h1,h2,h3,h4{line-height:1.1;margin:0 0 .4em}
+.btn{background:var(--gold);color:#1d160d;border:0;border-radius:14px;padding:10px 18px;font-weight:700;min-height:48px;cursor:pointer;box-shadow:0 3px 0 #8f6a1d}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #8f6a1d}
+.btn.g{background:#3a332a;color:var(--ink);box-shadow:0 3px 0 #1f1a14}.btn.r{background:var(--red);color:#fff;box-shadow:0 3px 0 #7a2c1f}.btn.k{background:var(--grn);color:#fff;box-shadow:0 3px 0 #2c5a34}
+.btn.s{min-height:40px;padding:6px 12px;font-size:15px}.btn.on{outline:3px solid #fff;outline-offset:2px}
+.btn:disabled{opacity:.4;cursor:default}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+.card{background:var(--par);color:var(--pin);border-radius:18px;padding:18px}
+.mut{color:var(--mut)}.card .mut{color:#6e5f48}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{position:sticky;top:0;z-index:20;background:#0f0d0aee;border-bottom:2px solid var(--line);backdrop-filter:blur(6px)}
+header .in{max-width:1100px;margin:0 auto;padding:8px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header .logo{font-size:24px;font-weight:700;color:var(--gold);margin-right:auto;background:none;border:0;cursor:pointer;padding:6px 0}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+</style>
+<header><div class="in"><button class="logo" data-a="go" data-v="home">🕯️ Dungeon Club</button>
+<nav><button class="btn g s" data-a="go" data-v="home">🏠 Home</button><button class="btn g s" data-a="go" data-v="play">▶ Play</button><button class="btn g s" data-a="go" data-v="party">👥 Party</button><button class="btn g s" data-a="dice">🎲 Dice</button><button class="btn g s" data-a="go" data-v="rules">📜 Rules</button><button class="btn g s" data-a="go" data-v="print">🖨️ Print</button></nav></div></header>
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:center;padding:28px 0}
+.hero h1{font-size:clamp(38px,6vw,60px);color:var(--gold)}
+.hero p{font-size:19px;color:var(--mut);max-width:34em}
+.door{aspect-ratio:3/4;max-height:380px;margin:auto;border-radius:50% 50% 12px 12px/30% 30% 12px 12px;background:repeating-linear-gradient(90deg,#5b3d22 0 38px,#4a3119 38px 42px);border:14px solid #6f665b;box-shadow:inset 0 0 60px #000a,0 0 80px #e8b94933;display:grid;place-items:center;font-size:84px;position:relative}
+.door::after{content:"";position:absolute;right:18%;top:55%;width:18px;height:18px;border-radius:50%;background:var(--gold);box-shadow:0 0 12px var(--gold)}
+@media(max-width:700px){.hero{grid-template-columns:1fr}.door{max-height:220px}}
+.tile{background:#221d17;border:2px solid var(--line);border-radius:18px;padding:16px;color:var(--ink);text-align:left;cursor:pointer;display:block;width:100%}
+.tile b{display:block;font-size:20px;color:var(--gold)}.tile.on{border-color:var(--gold);background:#2e261b}
+.tile .ic{font-size:34px}
+.sec{margin:22px 0 10px;font-size:22px;color:var(--gold)}
+</style>
+<main id="app" class="wrap"></main>
+<style>
+#spot{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#0f0d0af2;border-top:2px solid var(--line);padding:8px 12px}
+#spot .in{max-width:1100px;margin:0 auto;display:flex;gap:8px;overflow-x:auto;align-items:center}
+.pc{flex:none;background:#262019;border:2px solid var(--line);border-radius:12px;padding:4px 10px;font-size:14px;line-height:1.25;white-space:nowrap}
+.pc.q{border-color:var(--gold)}.pc.ko{opacity:.5}
+.bar{height:6px;background:#0005;border-radius:6px;overflow:hidden;margin-top:3px}.bar i{display:block;height:100%;background:var(--grn)}
+.pc .bar{width:90px}
+</style>
+<footer id="spot"><div class="in"></div></footer>
+<style>
+#modal{position:fixed;inset:0;background:#000b;z-index:50;display:none;place-items:center;padding:16px}
+#modal.on{display:grid}
+#modal .box{background:#221d17;border:2px solid var(--gold);border-radius:22px;padding:20px;max-width:520px;width:100%;text-align:center}
+.dres{font-size:84px;font-weight:700;color:var(--gold);line-height:1;margin:10px 0}
+#print{display:none}
+@media print{body{background:#fff;padding:0;color:#000}header,#app,#spot,#modal{display:none!important}#print{display:block}}
+</style>
+<div id="modal"><div class="box"></div></div>
+<div id="print"></div>
+<style>
+.art{position:relative;overflow:hidden;border-radius:22px;padding:22px 24px;min-height:170px;display:flex;align-items:center;gap:20px;background:radial-gradient(circle at 85% 40%,#ffffff22,transparent 40%),linear-gradient(135deg,var(--set),#120f0b 85%);box-shadow:inset 0 0 80px #000a}
+.art .big{font-size:clamp(70px,12vw,120px);filter:drop-shadow(0 6px 18px #000)}
+@media(max-width:600px){.art{flex-direction:column;align-items:flex-start;gap:6px}.art .big{font-size:64px}}
+.art h2{font-size:clamp(30px,5vw,46px);margin:4px 0}
+.chip{display:inline-block;background:#0006;border-radius:99px;padding:3px 12px;font-size:14px;margin-right:6px}
+.card .chip{background:#00000014}
+.prog{display:flex;gap:4px;margin:12px 0}.prog i{flex:1;height:8px;border-radius:8px;background:#3a332a}.prog i.d{background:var(--set)}.prog i.c{background:var(--gold)}
+.read{background:var(--par);color:var(--pin);border-radius:18px;padding:18px 22px;font-size:21px;line-height:1.5;border-left:10px solid var(--set);margin:14px 0}
+.read .lab{font-size:14px;color:#7a6a50;display:block;margin-bottom:4px}
+.tip{background:#2a241c;border:2px dashed #5b4f3f;border-radius:14px;padding:10px 14px;color:var(--mut);font-size:15px;margin:10px 0}
+.twist{background:#3b2a4d;border-radius:14px;padding:12px 16px;margin:10px 0;border:2px solid #6c51a0}
+.q{background:#1f2a36;border:2px solid #3d6b94;border-radius:16px;padding:16px;margin:14px 0}
+.q .qq{font-size:21px;margin:6px 0 10px}
+.ans{background:#ffffff14;border-radius:10px;padding:8px 12px;margin-top:8px}
+.choice{background:#221d17;border:2px solid var(--line);border-radius:16px;padding:12px;margin:10px 0}
+.choice .top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.choice .top .btn{flex:1 1 220px;text-align:left}
+.need{font-size:15px;color:var(--mut)}
+.res{border-radius:12px;padding:10px 14px;margin-top:10px;font-size:17px}
+.res.p{background:#24432a;border:2px solid var(--grn)}.res.f{background:#4a2420;border:2px solid var(--red)}
+.check{background:#2e261b;border:3px solid var(--gold);border-radius:18px;padding:16px;margin:12px 0}
+.check .big{font-size:21px}
+.who{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.npc{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:start}
+.npc .face{font-size:80px;line-height:1}
+.qa{margin:6px 0}
+.mons{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr))}
+.mon{background:#2a1f1c;border:2px solid #5a3a33;border-radius:16px;padding:12px}
+.mon.dead{opacity:.4;filter:grayscale(1)}.mon.cur,.hcard.cur{border-color:var(--gold);box-shadow:0 0 0 3px #e8b94955}
+.mon .hd{display:flex;gap:10px;align-items:center}.mon .hd .e{font-size:40px}
+.mon .bar,.hcard .bar{height:12px}.mon .bar i{background:var(--red)}
+.stat{font-size:14px;color:var(--mut)}
+.hcard{background:#1f261f;border:2px solid #3a5a3e;border-radius:16px;padding:12px}
+.hcard.ko{opacity:.55}
+.turn{background:#2e261b;border:3px solid var(--gold);border-radius:20px;padding:16px;margin:12px 0}
+.turn h3{font-size:26px;color:var(--gold)}
+.order{display:flex;gap:6px;overflow-x:auto;padding:4px 0}
+.order span{flex:none;background:#262019;border:2px solid var(--line);border-radius:10px;padding:2px 8px;font-size:14px}
+.order span.c{border-color:var(--gold);background:#3a2f1e}.order span.x{opacity:.35;text-decoration:line-through}
+.log{font-size:15px;color:var(--mut);background:#0f0d0a;border-radius:12px;padding:10px 14px;max-height:220px;overflow:auto}
+.log div{padding:3px 0;border-bottom:1px solid #2a241c}
+.banner{background:#5a1f1a;border:3px solid var(--red);border-radius:16px;padding:14px;font-size:19px;margin:10px 0}
+.nums{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.nums .btn{min-width:52px}
+table{border-collapse:collapse;width:100%}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.pt input,.pt select{background:#0f0d0a;color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:8px;font-size:16px;min-height:44px;max-width:100%}
+.rules li{margin:8px 0;font-size:19px}
+.pv{background:#fff;color:#000;border-radius:12px;padding:10px;overflow:auto}
+/* printable sheets */
+.sheet{font-family:"Sassoon Infant","Sassoon Primary","Comic Sans MS",sans-serif;color:#000;background:#fff;border:3px solid #000;border-radius:14px;padding:14px 16px;margin:0 0 14px;break-inside:avoid;page-break-inside:avoid;font-size:14px;line-height:1.35}
+.sheet h3{font-size:22px;margin:0}.sheet h4{font-size:15px;margin:10px 0 4px;border-bottom:2px solid #000}
+.sheet .sh{display:flex;gap:12px;align-items:center}.sheet .sh .e{font-size:44px}
+.sheet .boxes span{display:inline-block;width:15px;height:15px;border:2px solid #000;margin:1px;border-radius:3px}
+.sheet .ln{border-bottom:1px solid #000;height:22px}
+.sheet .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sheet table td,.sheet table th{border-bottom:1px solid #999;padding:3px 5px;font-size:13px;color:#000}
+.pb{break-after:page;page-break-after:always}
+.bk h2{font-size:22px;margin:16px 0 6px;border-bottom:3px solid #000;color:#000}.bk p,.bk li{font-size:14px;color:#000}
+</style>
+<style>
+.pbar{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));margin-bottom:12px}
+.por{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;background:linear-gradient(180deg,#2c251c,#1b1712);border:2px solid #4a3f30;border-radius:14px;padding:8px 10px}
+.por .pe{grid-row:span 2;font-size:38px;line-height:1;align-self:center}.por .pn b{display:block}.por .pn span,.por .ph span{font-size:13px;color:var(--mut)}
+.por.cur{border-color:var(--gold);box-shadow:0 0 0 3px #e8b94955}.por.ko{opacity:.5;filter:grayscale(.8)}.por .bar{height:8px}
+.turnm{border-color:var(--red);background:#2f1c18}
+.droll{font-weight:700;color:var(--gold);font-size:18px;animation:pop .35s ease-out}
+.bub{background:var(--par);color:var(--pin);border-radius:16px 16px 16px 4px;padding:10px 14px;margin:6px 0 10px;font-size:18px;max-width:40em}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+</style>
+<script>
+{
+// ===== DATA =====
+const TYPES={strong:"💪 Strong",sneaky:"👣 Sneaky",clever:"🧠 Clever",talk:"💬 Talk",nature:"🌿 Nature"};
+const CLASSES=[
+{id:"fighter",name:"Fighter",icon:"⚔️",hp:22,guard:14,weapon:"Sword",die:"1d8",range:false,good:"strong",special:"Mighty Blow",spec:"Auto-hit one enemy for 2d6 damage.",tips:["Stand at the front and protect your friends.","Your Guard is the best in the party: you can take a hit.","Save Mighty Blow for a big monster."],items:["Shield","Rope","Torch"]},
+{id:"barbarian",name:"Barbarian",icon:"🪓",hp:26,guard:12,weapon:"Big axe",die:"1d10",range:false,good:"strong",special:"Smash",spec:"2d6 to EVERY enemy. Roll a d20: under 8 and a friend gets clonked for 1d4.",tips:["You have the most health. Charge in!","Smash is best when lots of monsters are close together.","Shout a battle cry before every attack."],items:["Throwing rock","Big rope","Torch"]},
+{id:"rogue",name:"Rogue",icon:"🗡️",hp:18,guard:13,weapon:"Daggers",die:"1d6",range:false,good:"sneaky",special:"Vanish",spec:"Hide in the shadows. Your next attack auto-hits and does +1d6.",tips:["Sneak, pick locks and look for traps.","Let others go first, then strike from the shadows.","Always check chests before opening them."],items:["Lock picks","Smoke bomb","Torch"]},
+{id:"wizard",name:"Wizard",icon:"🔮",hp:16,guard:10,weapon:"Magic bolt",die:"1d8",range:true,good:"clever",special:"Fireball",spec:"1d6 fire damage to EVERY enemy.",tips:["Stay at the back: your health is low.","Your magic bolt works from far away.","Read every scroll and book you find."],items:["Spellbook","Wand","Candle"]},
+{id:"healer",name:"Healer",icon:"✨",hp:20,guard:13,weapon:"Mace",die:"1d6",range:false,good:"talk",special:"Heal",spec:"A friend gains 1d8+2 health. Twice per adventure.",tips:["Keep an eye on everyone's health.","Heal knocked-out friends to get them back up.","You are good at talking to people: be kind!"],items:["Bandages","Holy symbol","Torch"]},
+{id:"ranger",name:"Ranger",icon:"🏹",hp:20,guard:12,weapon:"Bow",die:"1d8",range:true,good:"nature",special:"Animal Friend",spec:"Call your pet. For the rest of the fight it bites a monster for 1d4 at the start of each of your turns.",tips:["Your bow works from far away.","Name your animal friend and give it a voice!","You can track footprints and spot animals."],items:["Arrows","Whistle","Torch"]},
+{id:"bard",name:"Bard",icon:"🪕",hp:18,guard:11,weapon:"Lute (bonk!)",die:"1d4",range:false,good:"talk",special:"Song",spec:"Sing! One enemy skips its next turn, OR a friend can reroll a dice.",tips:["Talk your way past trouble.","Make up a silly song about the party's adventures.","Use Song when a friend really needs a reroll."],items:["Lute","Fancy hat","Torch"]},
+{id:"scholar",name:"Scholar",icon:"📚",hp:16,guard:10,weapon:"Staff",die:"1d6",range:false,good:"clever",special:"Know-it-all",spec:"In a puzzle: get a clue. In a fight: reveal a monster's weak spot, so the next hit on it does +1d6.",tips:["You are the puzzle expert. Lead on riddles!","Ask lots of questions about everything.","In fights, find the weak spot for your friends."],items:["Notebook","Magnifying glass","Candle"]},
+{id:"shapeshifter",name:"Shapeshifter",icon:"🐻",hp:20,guard:11,weapon:"Staff",die:"1d6",range:false,good:"nature",special:"Wild Shape",spec:"Turn into a bear for 2 turns: +6 health and your attacks do 1d10.",tips:["Talk to animals and plants.","Turn into a bear when a fight gets tough.","Do your best bear roar!"],items:["Acorn","Feather","Torch"]}
+];
+const RACES=[
+{id:"human",name:"Human",hp:2,perk:"Reroll one dice per adventure."},
+{id:"dwarf",name:"Dwarf",hp:4,perk:"Spots traps and secret doors."},
+{id:"elf",name:"Elf",hp:0,perk:"Sees in the dark. Acts first in fights."},
+{id:"halfling",name:"Halfling",hp:-2,perk:"Lucky: reroll any 1."},
+{id:"gnome",name:"Gnome",hp:-2,perk:"Tinkerer: +2 on locks and mechanisms."},
+{id:"halforc",name:"Half-orc",hp:4,perk:"Drops to 1 health instead of 0, once."},
+{id:"dragonborn",name:"Dragonborn",hp:2,perk:"Breath: 1d6 to one enemy, once."},
+{id:"lizardfolk",name:"Lizardfolk",hp:2,perk:"Holds breath. Strong swimmer."},
+{id:"frogfolk",name:"Frogfolk",hp:0,perk:"Big jumps. Sticky tongue grabs items."},
+{id:"catfolk",name:"Catfolk",hp:0,perk:"Climbs walls. Always lands on feet."}
+];
+const MON={
+skeleton:{name:"Skeleton",icon:"💀",hp:10,def:11,atk:3,dmg:"1d6",fl:"Bones clatter into place. Empty eyes glow."},
+zombie:{name:"Zombie",icon:"🧟",hp:14,def:9,atk:3,dmg:"1d6",sp:{n:"Grab",t:"grabs and holds",e:"skip",c:.3},fl:"It shuffles forward, groaning about brains."},
+ghost:{name:"Ghost",icon:"👻",hp:12,def:13,atk:3,dmg:"1d4",sp:{n:"Chill",t:"chills to the bone",e:"skip",c:.3},fl:"It drifts through the wall, wailing softly."},
+rat:{name:"Giant Rat",icon:"🐀",hp:6,def:10,atk:2,dmg:"1d4",fl:"Whiskers twitch. Yellow teeth gnash."},
+spider:{name:"Giant Spider",icon:"🕷️",hp:12,def:12,atk:3,dmg:"1d6",sp:{n:"Web",t:"wraps in sticky web",e:"skip",c:.35},fl:"Eight legs tap-tap-tap across the ceiling."},
+bats:{name:"Bat Swarm",icon:"🦇",hp:10,def:12,atk:2,dmg:"1d4",sp:{n:"Swarm",t:"flaps around everyone",e:"all",c:.3,d:"1d3"},fl:"A cloud of squeaking wings."},
+goblin:{name:"Goblin",icon:"👺",hp:8,def:12,atk:3,dmg:"1d6",fl:"It grins with too many teeth and waves a fork."},
+saucepan:{name:"Angry Saucepan",icon:"🍳",hp:8,def:13,atk:3,dmg:"1d4",sp:{n:"CLANG!",t:"bonks on the head",e:"skip",c:.3},fl:"It hops along, lid rattling furiously."},
+gloop:{name:"Custard Gloop",icon:"🟡",hp:16,def:8,atk:2,dmg:"1d6",sp:{n:"Sticky",t:"glues to the floor",e:"skip",c:.35},fl:"A wobbling blob of lumpy custard. It smells of sprouts."},
+book:{name:"Snapping Book",icon:"📕",hp:8,def:12,atk:3,dmg:"1d4",fl:"Pages flap like wings. It snaps like a crocodile."},
+imp:{name:"Tower Imp",icon:"😈",hp:10,def:13,atk:3,dmg:"1d6",sp:{n:"Giggle-fire",t:"throws giggling fire at everyone",e:"all",c:.25,d:"1d4"},fl:"A tiny red imp, giggling and juggling sparks."},
+armour:{name:"Walking Armour",icon:"🛡️",hp:18,def:14,atk:3,dmg:"1d8",fl:"Empty armour clanks forward. Nobody is inside."},
+broom:{name:"Wild Broom",icon:"🧹",hp:8,def:13,atk:2,dmg:"1d4",sp:{n:"Sweep",t:"sweeps off their feet",e:"skip",c:.3},fl:"It zooms around the room, sweeping angrily."},
+wolf:{name:"Frost Wolf",icon:"🐺",hp:14,def:12,atk:4,dmg:"1d6",sp:{n:"Pounce",t:"pounces and pins down",e:"skip",c:.25},fl:"White fur, icy breath, eyes like blue lanterns."},
+iceimp:{name:"Ice Imp",icon:"🧊",hp:10,def:13,atk:3,dmg:"1d4",sp:{n:"Frost breath",t:"breathes frost over everyone",e:"all",c:.25,d:"1d4"},fl:"A spiky little imp made of ice. It cackles."},
+beetle:{name:"Crystal Beetle",icon:"🪲",hp:12,def:14,atk:2,dmg:"1d6",fl:"Its shell sparkles like a jewel. Its jaws do not."},
+crab:{name:"Giant Crab",icon:"🦀",hp:14,def:13,atk:3,dmg:"1d6",sp:{n:"Pinch",t:"pinches and won't let go",e:"skip",c:.3},fl:"It scuttles sideways, clacking huge claws."},
+sailor:{name:"Drowned Sailor",icon:"🏴‍☠️",hp:14,def:10,atk:3,dmg:"1d6",sp:{n:"Soggy hug",t:"gives a soggy, seaweedy hug",e:"skip",c:.3},fl:"Dripping seaweed, it sings a sea shanty badly."},
+eel:{name:"Snapping Eel",icon:"🐍",hp:10,def:12,atk:4,dmg:"1d6",fl:"It darts out of the water, all teeth."},
+parrot:{name:"Skeleton Parrot",icon:"🦜",hp:6,def:13,atk:2,dmg:"1d4",sp:{n:"SQUAWK!",t:"squawks in their ear",e:"skip",c:.35},fl:"A parrot made of bones. 'Pieces of eight! Pieces of you!'"}
+};
+const C=(l,t,n,p,f,pf,ff)=>({l,t,n,p,f,pf:pf||null,ff:ff||null});
+const NPCx=(o)=>o;
+const SETTINGS=[
+{code:"CRYPT",name:"The Sunken Crypt",icon:"💀",mood:"Spooky",col:"#5d7a63",
+hooks:["A bell has been ringing under the old churchyard every night at midnight. Nobody has rung it for a hundred years. The village elder pays you five silver coins each to find out why, and make it stop.",
+"A farmer's dog dug a hole in the field and fell through into darkness. You can still hear him barking somewhere far below. The farmer begs you to bring him home.",
+"A map in a dusty library book shows a crypt under the hill, with an X marked 'The Bone Crown'. You decide to find it before anyone else does."],
+explore:[
+{t:"Hall of Coffins",i:"⚰️",r:"Stone coffins line both walls, their lids carved with sleeping knights. Cold mist curls around your ankles. One lid is slightly open.",c:[
+C("Peek inside the open coffin","sneaky",10,"Inside is a silver key wrapped in cloth. The knight doesn't stir.","A bony hand grabs your wrist! You pull free, but get scratched.",{item:"Silver key"},{dmg:"1d4"}),
+C("Push the lid off","strong",12,"The lid slides off with a crash. Inside is a shield painted with a sun.","It slips and lands on your foot. Ouch!",{item:"Sun shield (+1 Guard)"},{dmg:"1d4"}),
+C("Read the carvings","clever",10,"The words say: 'Only silence puts the dead to sleep.' Remember this!","The letters are worn away. You learn nothing.")]},
+{t:"The Whispering Stairs",i:"🌀",r:"A spiral staircase winds down into darkness. Each step whispers a name as you stand on it. Some steps are cracked.",c:[
+C("Creep down carefully","sneaky",12,"You step only on the quiet stones. Nothing hears you.","A step crumbles! You slide down the last few stairs.",null,{dmg:"1d6"}),
+C("Listen to the whispers","clever",10,"The whispers are a warning: 'Beware the thing that waits at the bottom.'","The whispers are too quiet. One just says 'Boo!'"),
+C("Jump down the middle","strong",14,"You land like a hero at the bottom. Everyone is impressed.","You land like a sack of potatoes.",null,{dmg:"1d6"})]},
+{t:"The Bone Garden",i:"🦴",r:"Instead of flowers, this underground garden grows... bones. Little white bone-shoots poke out of the soil. A rusty watering can sits by a fountain of black water.",c:[
+C("Water the bone plants","nature",10,"The bones grow into a tiny skeleton butler! It bows, hands you a key, then crumbles to dust.","The bones grow into grabbing fingers. They pinch!",{item:"Bone key"},{dmg:"1d4"}),
+C("Drink from the fountain","nature",14,"It tastes of mint! Everyone heals.","Yuck! It tastes of old socks.",{healAll:"1d6"},{dmg:"1d4"}),
+C("Dig in the soil","sneaky",10,"You find an old gold coin with a skull on one side.","You dig up a worm. It looks offended.",{item:"Skull coin"})]},
+{t:"Chapel of Candles",i:"🕯️",r:"Hundreds of candles burn on every surface, but nobody lit them. In the centre is an altar with an empty velvet cushion, just the size of a crown.",c:[
+C("Blow out one candle","clever",12,"A secret door slides open behind the altar.","Every candle flares at once! Hot wax splashes you.",null,{dmg:"1d4"}),
+C("Take a candle with you","sneaky",10,"It never goes out, even in the wind.","The candle hisses and burns your fingers.",{item:"Never-ending candle"},{dmg:"1d4"}),
+C("Sing a song","talk",10,"The candles sway along. A ghostly voice says 'Lovely!' and you feel better.","A ghostly voice says 'Please stop.'",{heal:"1d6"})]},
+{t:"The Collapsed Tunnel",i:"🪨",r:"Rocks and rubble block the tunnel. Somewhere behind it you can hear dripping water and a faint bell.",c:[
+C("Dig through the rubble","strong",12,"Rocks fly! You clear a gap big enough to crawl through.","A rock rolls onto your toe.",null,{dmg:"1d4"}),
+C("Squeeze through a tiny gap","sneaky",12,"You wriggle through and find a forgotten bag on the other side.","You get stuck for a bit. Very embarrassing.",{item:"Potion of Healing (1d8)"}),
+C("Look for another way","nature",10,"You follow a cold draught to a hidden side passage.","You walk in a circle and end up back here. Try again!")]}
+],
+npcs:[
+{n:"Sir Gloomsby",i:"👻",look:"A see-through knight with a droopy moustache who sighs a lot.",voice:"Very slow and sad. Sigh before every sentence.",want:"He wants someone to find his lost helmet.",qa:[["Who are you?","Sigh... I was the guard of this crypt. I fell asleep on duty in 1342. Nobody woke me up."],["What's ahead?","Sigh... Things with too many bones. They're very rude."],["Why are you sad?","I lost my helmet. A knight without a helmet is just a moustache in armour."]],reward:"He opens the next door and blesses you. Everyone heals.",rfx:{healAll:"1d4"},trick:"He believes you are the new crypt guards and salutes you through.",trickFail:"He gets cross and his ghostly chill bites you."},
+{n:"Nettle the Gravedigger",i:"👵",look:"A cheerful old woman in muddy boots, humming as she digs.",voice:"Warm and chatty, like a West Country farmer. Calls everyone 'my lover'.",want:"She's lost her lucky spade somewhere in the crypt.",qa:[["Who are you?","Nettle, my lover. I've dug every hole round here for fifty year."],["Is it safe down here?","Safe? Bless you, no. But it's ever so cosy."],["What's that noise?","That'll be the bell. Gives me the shivers, it does."]],reward:"She gives you a flask of hot tea. Everyone heals.",rfx:{healAll:"1d6"},trick:"She laughs so hard she drops a gold coin, and lets you have it.",trickFail:"She bops you with her spade handle. 'Cheeky!'"},
+{n:"Rattles",i:"🎃",look:"A very polite skeleton using a pumpkin for a head.",voice:"Hollow and echoey, and extremely polite. Says 'if you please' a lot.",want:"He wants his real skull back. It rolled into the next room.",qa:[["Why the pumpkin?","I lost my head, if you please. Literally."],["Are you dangerous?","Oh dear me, no. I'm a vegetarian. Well, a pumpkin-arian."],["Who lives here?","Many of my cousins. They are less polite than me, if you please."]],reward:"He gives you a bone whistle that makes skeletons dance.",rfx:{item:"Bone whistle"},trick:"He gets so confused his pumpkin spins round. You walk past.",trickFail:"His pumpkin falls off and lands on your foot."}
+],
+fights:[
+{r:"The coffins creak open. Skeletons sit up, yawn, and reach for their swords.",m:["skeleton","zombie"]},
+{r:"A cold wind blows. Your breath makes clouds. Ghosts drift through the walls, moaning.",m:["ghost","bats"]},
+{r:"Webs stretch across the corridor. Something big is crawling along the ceiling.",m:["spider","rat"]}],
+puzzles:[
+{t:"The Bell Door",i:"🔔",r:"A huge door with three bells hanging from it: a big one, a middle one and a small one. Carved above: 'Ring us smallest to biggest, and the dead will sleep.'",q:"In what order should you ring the bells?",a:"Small, middle, big.",h:"Start with the tiniest one."},
+{t:"The Skull Code",i:"☠️",r:"Five skulls sit on a shelf with numbers on their foreheads: 1, 4, 9, 16. The fifth skull is blank and has a chalk beside it.",q:"What number goes on the fifth skull? (1, 4, 9, 16, ?)",a:"25 (1×1, 2×2, 3×3, 4×4, 5×5)",h:"Multiply each number by itself: 1×1, 2×2..."},
+{t:"The Three Coffins",i:"⚰️",r:"Three coffins. One holds the key. Signs on the lids: First: 'The key is in here.' Second: 'The key is NOT in here.' Third: 'The key is NOT in the first coffin.' Only ONE sign tells the truth.",q:"Which coffin holds the key?",a:"The second coffin. (Then only the third sign is true.)",h:"Try each coffin in turn and count how many signs would be true."}],
+bosses:[
+{n:"The Bone King",i:"👑",hp:30,def:13,atk:4,dmg:"1d8",sp:{n:"Bone Storm",t:"whirls bones at everyone",e:"all",c:.3,d:"1d4"},r:"On a throne of skulls sits a giant skeleton wearing a rusty crown. The bell above him rings. 'WHO DARES WAKE THE BONE KING?'",half:"He pulls himself back together and summons two Skeletons!",sum:["skeleton",2],weak:"He can't stand silence.",weakFx:"If the WHOLE table is silent for 10 seconds, he freezes and skips his next turn.",fl:"His crown wobbles every time he shouts."},
+{n:"Mother Widow",i:"🕸️",hp:28,def:12,atk:4,dmg:"1d8",sp:{n:"Web Blast",t:"blasts sticky web",e:"skip",c:.35},r:"The whole room is a web. In the middle hangs a spider the size of a horse, with a tiny golden crown. 'Visitors! How... tasty.'",half:"Her babies scuttle down to help: two Giant Spiders!",sum:["spider",2],weak:"She hates bright light.",weakFx:"A torch, candle or fire attack does DOUBLE damage to her.",fl:"Her eight eyes blink one after another."}],
+ends:["The bell falls silent at last. Sunlight creeps down the stairs as you climb out, and the whole village cheers.","You carry the treasure up into the daylight. Behind you, the crypt sighs, and the dead settle down for a very long nap."]
+},
+{code:"GOBLIN",name:"The Goblin Kitchen",icon:"🍲",mood:"Silly",col:"#a8742b",
+hooks:["The village's giant Midwinter pie has vanished from the bakery window! A trail of crumbs and muddy goblin footprints leads to a hole in the hillside.",
+"Every spoon in the village disappeared overnight. Every. Single. Spoon. Someone saw goblins sneaking into the old mill cellar with sacks that went clink.",
+"The goblins have sent an invitation. It says: 'Cum to our feest. Bring snaks. Definitely not a trap.' You go anyway... carefully."],
+explore:[
+{t:"The Pantry of Doom",i:"🫙",r:"Shelves stacked to the ceiling with jars: pickled slugs, jam made of something purple, and one jar labelled DO NOT OPEN (VERY IMPORTANT).",c:[
+C("Open the DO NOT OPEN jar","clever",12,"Inside is a note: 'Told you not to.' And a gold coin.","It's full of angry bees!",{item:"Gold coin"},{dmg:"1d4"}),
+C("Taste the purple jam","nature",10,"Delicious! You feel much better.","Your tongue turns purple. You can only say 'blurble' until the next room.",{heal:"1d6"}),
+C("Climb the shelves","strong",12,"From the top shelf you spot a hidden hatch.","The shelf wobbles... jars smash everywhere.",null,{dmg:"1d4"})]},
+{t:"The Washing-Up Mountain",i:"🍽️",r:"A mountain of dirty plates, taller than a house, wobbles in the middle of the room. Something is snoring inside it.",c:[
+C("Tiptoe past","sneaky",12,"You make it past. The snoring carries on.","A plate slips... CRASH! A grumpy rat climbs out and bites.",null,{dmg:"1d4"}),
+C("Do the washing-up","strong",10,"Sparkling plates! A grateful kitchen sprite gives you a lucky dice.","Soap in your eyes!",{item:"Lucky dice (reroll once)"}),
+C("Pull a plate from the bottom","clever",15,"Somehow nothing falls. Under the plate is a key.","AVALANCHE OF PLATES!",{item:"Rusty key"},{dmg:"1d6"})]},
+{t:"The Sock Larder",i:"🧦",r:"Goblins hang their socks here to make soup flavouring. The smell could knock over a horse.",c:[
+C("Hold your breath and run","strong",12,"You make it through without breathing a single whiff.","You breathe in. Your eyes water and your knees wobble.",null,{dmg:"1d4"}),
+C("Find a peg for your nose","clever",10,"Brilliant! You find pegs for the whole party.","The peg pings off your nose and hits a sock. Ugh."),
+C("Search the socks","sneaky",13,"One sock has ten gold coins in it!","It's a sock puppet... and it bites.",{item:"10 gold coins"},{dmg:"1d4"})]},
+{t:"The Great Oven",i:"🔥",r:"A huge stone oven glows red. Something smells amazing. A sign says 'GRUBBLE'S. NO TOUCHING.'",c:[
+C("Open the oven","strong",12,"Fresh biscuits! Everyone has one and feels better.","Whoosh! Hot air blasts your eyebrows.",{healAll:"1d4"},{dmg:"1d4"}),
+C("Read the recipe book","clever",10,"A note in the margin: 'Chef can never resist tasting food.' Remember this!","It's just recipes for slug crumble."),
+C("Turn the oven down","nature",11,"The room cools. A grateful mouse shows you a shortcut.","You turn it UP. Sweaty!")]}
+],
+npcs:[
+{n:"Snorkel",i:"👺",look:"A small goblin with a saucepan for a helmet, peeling potatoes very slowly.",voice:"Fast and squeaky. Giggles at everything.",want:"He's fed up of peeling potatoes and wants a day off.",qa:[["Who are you?","I'm Snorkel! Potato peeler, third class. Well, only class."],["What's down there?","The big kitchen. LOTS of goblins. Don't touch the oven!"],["Where's the stolen stuff?","Chef's got it. He wants to win the Goblin Bake Off with it."]],reward:"Snorkel draws you a map on a potato. Everyone gets +2 on their next roll.",trick:"He believes you are Goblin Food Inspectors and salutes!",trickFail:"He bonks you with his saucepan helmet."},
+{n:"Granny Gristle",i:"🧶",look:"An ancient goblin granny knitting a scarf forty metres long.",voice:"Croaky and slow. Calls everyone 'my little dumpling'.",want:"She dropped her knitting needle down the drain.",qa:[["Who are you?","I'm the chef's granny, dumpling. I taught him everything. Badly."],["Is the chef nasty?","Grubble? He used to be a sweet little goblin. Now he only cares about cooking competitions."],["Can we have some scarf?","Take a bit, dumpling. Warm as toast."]],reward:"She wraps everyone in scarf. Cosy! Everyone heals.",rfx:{healAll:"1d6"},trick:"She falls asleep mid-sentence. You tiptoe past.",trickFail:"She pokes you with a knitting needle."},
+{n:"Sir Spud",i:"🥔",look:"A potato with a face and a monocle, sitting on a plate and shaking with fear.",voice:"Panicky and very posh.",want:"He doesn't want to be cooked! He wants to be carried outside and planted.",qa:[["Who are you?","Sir Spud of the Spud-shire Spuds! Please don't mash me!"],["What's ahead?","The chef. Grim fellow. Smells of onions."],["Are you... talking?","Of course I'm talking! I've got eyes, haven't I?"]],reward:"He gives you his lucky potato eye (potatoes have eyes!).",rfx:{item:"Lucky potato eye (reroll once)"},trick:"He faints with fright. You step over him.",trickFail:"He screams so loudly your ears ring."}
+],
+fights:[
+{r:"A food fight! Goblins are throwing jelly at each other. They stop, see you and grin. 'More things to throw!'",m:["goblin","saucepan"]},
+{r:"The pots and pans rattle on their hooks... then leap down and charge!",m:["saucepan","goblin"]},
+{r:"A vat of custard burps, and something wobbly climbs out. Rats follow it, licking their lips.",m:["gloop","rat"]}],
+puzzles:[
+{t:"The Spice Lock",i:"🧂",r:"A door with three jars set into it: salt, pepper and sugar. A label says: 'Put me in a cake, not in a stew.'",q:"Which jar opens the door?",a:"Sugar.",h:"Think sweet."},
+{t:"The Plate Code",i:"🍽️",r:"Four plates hang on the wall with numbers painted on them: 2, 3, 5, 9. The last plate is blank. A goblin scribble says: 'Dubble it, take away wun.'",q:"What number goes on the last plate? (2, 3, 5, 9, ?)",a:"17 (9 doubled is 18, take away 1)",h:"Double the last number, then take away one."},
+{t:"The Fussy Cupboard",i:"🚪",r:"A cupboard door with a mouth. 'I only open for food I like! I like APPLES but not pears. I like BUTTER but not milk. I like COFFEE but not tea.'",q:"Does it like cheese or carrots?",a:"Carrots. It only likes words with double letters (aPPles, buTTer, coFFee, caRRots).",h:"Look at the spelling, not the food."}],
+bosses:[
+{n:"Chef Grubble",i:"👨‍🍳",hp:28,def:12,atk:4,dmg:"1d8",sp:{n:"Rolling Pin Spin",t:"spins his rolling pin into everyone",e:"all",c:.3,d:"1d4"},r:"A huge goblin in a tall white hat stirs a giant cauldron. 'Ah! Fresh ingredients for my Super Stew!'",half:"He throws his hat on the floor and yells for help: two Goblins!",sum:["goblin",2],weak:"He can't resist tasting food.",weakFx:"Offer him any food and he stops to taste it: he skips his next turn.",fl:"He keeps licking his wooden spoon."},
+{n:"The Great Pudding",i:"🍮",hp:34,def:9,atk:3,dmg:"1d8",sp:{n:"Sticky Splat",t:"splats with pudding",e:"skip",c:.35},r:"The biggest pudding you have ever seen wobbles to life. It has two raisin eyes. It does not look friendly.",half:"It splits! A Custard Gloop wobbles off it.",sum:["gloop",1],weak:"Hot things melt it.",weakFx:"Fire or hot attacks do DOUBLE damage.",fl:"It wobbles menacingly. Bits of sultana fly off."}],
+ends:["The goblins sulk, but hand everything back. You carry it home, plus a plate of slightly burnt goblin biscuits. The village throws a party in your honour.","The goblins wave you goodbye. They have promised to stop stealing... at least until next Tuesday."]
+},
+{code:"TOWER",name:"The Muddled Wizard's Tower",icon:"🧙",mood:"Magical",col:"#6b5aa6",
+hooks:["Every cat in town has started floating like a balloon. The magic is coming from the old tower on the hill.",
+"A wizard's apprentice runs into the village shouting: 'The spell went wrong! The tower is upside down and the books have come alive!'",
+"It's raining frogs, but only on the bakery. The tower on the hill is glowing green. Somebody needs to go and have a word."],
+explore:[
+{t:"The Upside-Down Library",i:"📚",r:"Books float near the ceiling and the chairs are stuck to the roof. You're walking on the ceiling... or is it the floor?",c:[
+C("Grab a floating book","sneaky",12,"It's a book of spells! It whispers: 'The wizard is nothing without his spellbook.'","It snaps at you!",null,{dmg:"1d4"}),
+C("Work out which way is up","clever",12,"You spot the trick. Under a chair is a feather that makes you fall slowly.","You get dizzy and fall over.",{item:"Feather of Falling Slowly"},{dmg:"1d4"}),
+C("Climb the bookcase","strong",10,"From the top you can see a door on the ceiling. Up you go!","The bookcase tips. Books everywhere!",null,{dmg:"1d4"})]},
+{t:"The Potion Lab",i:"⚗️",r:"Bubbling bottles in every colour. Labels say 'Shrink', 'Grow', 'Hiccups' and one just says '???'.",c:[
+C("Drink the ??? potion","nature",12,"You can see through walls for one minute! You spot the way forward.","Hiccups! -2 on all rolls in this room. Hic!"),
+C("Mix two potions","clever",14,"It turns gold and fizzes. A healing potion!","BANG! Smoke everywhere.",{item:"Potion of Healing (1d8)"},{dmg:"1d6"}),
+C("Pocket the Grow potion","sneaky",10,"Got it! Drink it in a fight for double damage on one attack.","It slips and smashes. Your shoes grow enormous for a minute.",{item:"Grow potion (double damage once)"})]},
+{t:"The Room of Mirrors",i:"🪞",r:"A dozen mirrors. In each one your reflection is doing something different. One is dancing, one is eating cake, one is waving at you to come closer.",c:[
+C("Follow the waving reflection","clever",12,"It leads you through the glass to a secret passage!","It's a trick! Your reflection pokes you in the eye.",null,{dmg:"1d4"}),
+C("Smash a mirror","strong",10,"Behind it is a hidden key.","Glass flies everywhere!",{item:"Mirror key"},{dmg:"1d4"}),
+C("Talk to your reflection","talk",10,"It tells you a secret: 'The answer is always hiding in plain sight.'","It copies everything you say. Annoying.")]},
+{t:"The Staircase That Moves",i:"🪜",r:"The stairs keep changing direction. One second they go up, the next they go sideways, then they fold up like a fan.",c:[
+C("Run up as fast as you can","strong",12,"You sprint to the top before it changes. Puff!","The stairs fold and fling you off.",null,{dmg:"1d6"}),
+C("Watch for the pattern","clever",10,"It changes every three seconds. You time it perfectly.","No pattern you can see. It just seems grumpy."),
+C("Slide down the bannister","sneaky",13,"Wheee! The bannister carries you to a hidden door.","You slide straight off the end.",null,{dmg:"1d4"})]}
+],
+npcs:[
+{n:"Pip the Apprentice",i:"🧑‍🎓",look:"A young apprentice in a robe three sizes too big, with singed eyebrows.",voice:"Nervous. Says 'um' a lot.",want:"Pip needs to find the wizard's spare wand before the wizard notices it's missing.",qa:[["Who are you?","I'm Pip! Um, the apprentice. I might have, um, mixed up the wizard's potions."],["What happened?","Morvane sneezed in the middle of a spell. Now everything's muddled. Um. Sorry."],["Is it dangerous?","Only the books. And the brooms. And, um, most things."]],reward:"Pip casts a (slightly wobbly) shield spell. Everyone gets +1 Guard in the next fight.",trick:"Pip believes you're wizard inspectors and hides in a cupboard.",trickFail:"Pip panics and a spell goes off in your face."},
+{n:"Bartholomew the Painting",i:"🖼️",look:"A grumpy portrait of an old wizard in a gold frame.",voice:"Posh and bossy. Complains a lot.",want:"He wants his frame straightened. It's been wonky for fifty years.",qa:[["Who are you?","I am Bartholomew the Bold! I built this tower. Now, sadly, I am a painting."],["What's upstairs?","Disaster, chaos and a wizard who never tidies up."],["Can you help us?","Straighten my frame and I shall consider it."]],reward:"He tells you the secret password and gives you a gold coin from behind his frame.",rfx:{item:"Painted gold coin"},trick:"He's so flattered by your compliments he lets you pass.",trickFail:"He shouts for the guards. Nothing comes, but a book bonks you."},
+{n:"Whiskers",i:"🐈",look:"A cat floating near the ceiling like a balloon, upside-down and very annoyed.",voice:"Bored and sarcastic. Ends every sentence with 'meow, I suppose'.",want:"She wants to be pulled back down to the floor.",qa:[["Why are you floating?","Ask the wizard. Meow, I suppose."],["What's ahead?","More nonsense. Meow, I suppose."],["Do you like the wizard?","He feeds me. That's all I'll say. Meow, I suppose."]],reward:"She purrs and rubs against you. Everyone feels calmer and heals.",rfx:{healAll:"1d4"},trick:"She is not fooled, but she's too bored to stop you.",trickFail:"She scratches. Obviously."}
+],
+fights:[
+{r:"Books fly off the shelves, flapping their pages like wings. They're hungry for readers!",m:["book","imp"]},
+{r:"A suit of armour by the door creaks to life and raises its sword.",m:["armour","broom"]},
+{r:"Giggling imps pop out of a cauldron, juggling sparks. A broom zooms after them.",m:["imp","broom"]}],
+puzzles:[
+{t:"The Star Door",i:"⭐",r:"A door covered in stars. Glowing buttons show the numbers 1, 3, 5, 7. One last button is blank.",q:"What number should the last button be?",a:"9 (counting up in odd numbers)",h:"They go up by the same amount each time."},
+{t:"The Colour Lock",i:"🔮",r:"Three crystal orbs: red, blue and yellow. A poem on the wall: 'Mix the sky with the sun, and the grass is begun.'",q:"Which two orbs do you touch?",a:"Blue and yellow (they make green, like grass).",h:"What colour is the sky? The sun? What do they make?"},
+{t:"The Stone Face",i:"🗿",r:"A stone face blocks the doorway. Its eyes open. 'Tell me the word that is spelled wrong in every dictionary.'",q:"What is the word?",a:"'Wrong' (it's spelled W-R-O-N-G in every dictionary).",h:"Read the question very carefully."}],
+bosses:[
+{n:"Morvane the Muddled",i:"🧙",hp:26,def:13,atk:5,dmg:"1d8",sp:{n:"Muddle Spell",t:"muddles, so they forget who they are",e:"skip",c:.35},r:"At the top of the tower, a wizard with a smoking beard waves a wand. 'Who are you? Who am I? Doesn't matter! ZAP!'",half:"He turns himself into a giant chicken! Same health, but he must cluck every sentence.",sum:null,weak:"He needs his spellbook to do magic.",weakFx:"Snatch his spellbook (Sneaky, need 13) and he can only flap his arms: he skips his next turn.",fl:"Sparks fizz from his beard."},
+{n:"The Clockwork Owl",i:"🦉",hp:32,def:14,atk:4,dmg:"1d8",sp:{n:"Gear Storm",t:"fires cogs and springs at everyone",e:"all",c:.3,d:"1d4"},r:"A giant brass owl ticks on its perch. Its eyes whirr open. 'TWIT. TWOO. INTRUDERS. DETECTED.'",half:"Springs fly everywhere: two Wild Brooms join the fight!",sum:["broom",2],weak:"There's a winding key in its back.",weakFx:"Turn the key backwards (Strong, need 14): it skips a turn and takes 1d6 damage.",fl:"Tick. Tock. Tick. Tock."}],
+ends:["The magic fizzles away. Cats float gently back to the ground. The wizard, very embarrassed, gives you a reward and promises to sneeze more carefully.","The tower turns the right way up with a great THUMP. Down in the village, it stops raining frogs. Mostly."]
+},
+{code:"FROST",name:"The Frozen Mine",icon:"❄️",mood:"Adventure",col:"#3f7f9e",
+hooks:["The miners came running out of the Frostdeep Mine yesterday and won't say why. Now the mountain village has no coal for winter.",
+"A glowing blue gem was found at the mine entrance. Since then, it has been snowing indoors in every house in the village.",
+"A dwarf comes stumbling into the tavern, covered in frost. 'My brother's still down there,' she gasps. 'Please help.'"],
+explore:[
+{t:"The Ice Slide",i:"🛷",r:"The tunnel turns into a long slide of glittering ice, curving down into darkness.",c:[
+C("Slide down on your bottom","nature",10,"Wheee! You land in a soft snowdrift.","You spin round and bump into the wall.",null,{dmg:"1d4"}),
+C("Ride in an old minecart","clever",12,"The minecart zooms down safely. What a ride!","The cart tips over!",null,{dmg:"1d6"}),
+C("Cut steps in the ice","strong",12,"Slow but safe. Everyone climbs down.","Your pick bounces off the ice. Ow, your arms.")]},
+{t:"The Crystal Cave",i:"💎",r:"Giant crystals grow from the walls, humming softly. When you touch one, it plays a musical note.",c:[
+C("Play a tune on the crystals","talk",12,"The crystals sing back, and a hidden door slides open.","You play a terrible note. The crystals wince."),
+C("Break off a crystal","strong",12,"You get a glowing crystal that lights the way.","The crystals scream! Your ears ring.",{item:"Glow crystal"},{dmg:"1d4"}),
+C("Listen closely","nature",10,"You hear running water below, and something big breathing.","You hear nothing but humming.")]},
+{t:"The Abandoned Camp",i:"⛺",r:"Pickaxes, lanterns and a half-eaten pie. The miners left in a hurry. There's a diary on a stool.",c:[
+C("Read the diary","clever",10,"Last entry: 'Whatever is down there, it hates fire. Keep the lanterns lit.'","The pages are frozen together."),
+C("Search the packs","sneaky",10,"You find lantern oil. Use it to make one attack fiery (+2 damage).","Just smelly socks.",{item:"Lantern oil (+2 fire damage once)"}),
+C("Eat the pie","nature",12,"It's still warm somehow. Lovely!","It's frozen solid. You nearly chip a tooth.",{heal:"1d6"},{dmg:"1d4"})]},
+{t:"The Rope Bridge",i:"🌉",r:"A rickety rope bridge crosses a deep chasm. Planks are missing and icicles hang from the ropes.",c:[
+C("Cross carefully","sneaky",12,"One step at a time... you make it!","A plank snaps! You grab the rope just in time.",null,{dmg:"1d6"}),
+C("Swing across on a rope","strong",13,"You swing across like a hero. Everyone follows.","You swing straight into the cliff.",null,{dmg:"1d6"}),
+C("Test each plank first","clever",10,"You find the safe planks. Everyone crosses safely.","Every plank looks dodgy. Better pick another plan.")]}
+],
+npcs:[
+{n:"Bruna Ironbeard",i:"⛏️",look:"A dwarf miner frozen up to her knees in ice, still gripping her pickaxe.",voice:"Loud and grumbly. Calls everyone 'lad' or 'lass'.",want:"She needs someone to chip her free from the ice.",qa:[["What happened?","Something big came up from the deep, lad. Breathed on me, it did. Brrr."],["Where are the others?","Ran off like rabbits. I stayed. Well. I had no choice, did I?"],["Is there treasure?","Aye. Down past the bridge. Bring me some and we'll call it even."]],reward:"She thanks you with a mighty dwarf hug and a gift.",rfx:{item:"Dwarf pickaxe (1d8 weapon)"},trick:"She's so confused she lets you pass. 'Off you go, lass.'",trickFail:"She flicks ice at you. 'Cheek!'"},
+{n:"Flurry",i:"☃️",look:"A small, cheerful snowman who can move and talk.",voice:"Bouncy and excited. Loves hugs.",want:"He wants to see the sunshine, just once, but he's worried he'll melt.",qa:[["Who are you?","I'm Flurry! Somebody built me and then I just... woke up!"],["What's down there?","A BIG thing. It's cold like me, but grumpy. Not like me!"],["Do you want a hug?","YES PLEASE!"]],reward:"He gives you a magic snowball that never melts.",rfx:{item:"Magic snowball (enemy skips a turn)"},trick:"He believes everything. He waves you through happily.",trickFail:"He bursts into tears. Icy tears. On your feet."},
+{n:"Old Gnasher",i:"🦡",look:"An elderly badger in a woolly hat who lives in the mine.",voice:"Grumpy grandad. Complains about the noise.",want:"He wants everyone to keep the noise down so he can finish his nap.",qa:[["Who are you?","Gnasher. Been living here since before your granny was born."],["Have you seen anything strange?","Only you lot, stomping about."],["Is there a way through?","There's a tunnel behind my bed. Don't touch my slippers."]],reward:"He shows you his secret tunnel. Everyone gets +2 on their next roll.",trick:"He's too sleepy to argue.",trickFail:"He nips your ankle."}
+],
+fights:[
+{r:"Glowing eyes appear in the dark. A pack of frost wolves pads out of the snow, growling.",m:["wolf","iceimp"]},
+{r:"The ice cracks and tiny ice imps burst out, giggling. Bats scatter from the ceiling.",m:["iceimp","bats"]},
+{r:"The crystals on the walls start to move. They're not crystals: they're beetles!",m:["beetle","bats"]}],
+puzzles:[
+{t:"The Minecart Tracks",i:"🛤️",r:"Three tracks lead into three tunnels: left, middle and right. A miner's sign says: 'Not left. Not the one next to left.'",q:"Which track is safe?",a:"Right.",h:"Which tracks does the sign rule out?"},
+{t:"The Frozen Number Door",i:"🔢",r:"Numbers are frozen into the door: 2, 4, 8, 16. Beside them is a blank patch of ice and a chisel.",q:"What number should you carve? (2, 4, 8, 16, ?)",a:"32 (each number doubles)",h:"What happens to each number to get the next?"},
+{t:"The Ice Wall",i:"🧊",r:"A wall of ice blocks the tunnel. Carved into it: 'What gets BIGGER the more you take away from it?'",q:"What is the answer?",a:"A hole.",h:"Think about digging."}],
+bosses:[
+{n:"Grimfrost the Troll",i:"🧌",hp:36,def:11,atk:5,dmg:"1d10",sp:{n:"Ground Slam",t:"slams the ground, shaking everyone",e:"all",c:.3,d:"1d4"},r:"A huge troll with icicles in his beard sits on a pile of stolen coal. 'MINE! ALL MINE! Go away or Grimfrost SQUASH!'",half:"His scratches heal over! He gains 6 health.",heal:6,sum:null,weak:"Fire stops him healing.",weakFx:"Fire attacks do +2 damage and he can't heal if he's been burned.",fl:"His breath makes snow fall from the ceiling."},
+{n:"The Ice Worm",i:"🐛",hp:30,def:12,atk:4,dmg:"1d8",sp:{n:"Gulp",t:"swallows (and spits out)",e:"skip",c:.35},r:"The floor shakes. A giant white worm bursts out of the ice, mouth full of icicle teeth.",half:"It crashes through the ceiling, and two Ice Imps fall in!",sum:["iceimp",2],weak:"Loud noises make it curl up.",weakFx:"Shout or bang something (Strong, need 12): it curls up and skips a turn.",fl:"It makes a noise like a fridge door opening."}],
+ends:["The cold drains out of the mine. Back in the village the snow stops falling indoors, and every fire burns warm again.","You come out into sunshine with sacks of coal and treasure. The miners carry you on their shoulders through the village."]
+},
+{code:"COVE",name:"The Smugglers' Sea Cave",icon:"⚓",mood:"Pirates",col:"#2f7d7a",
+hooks:["Fishermen say a ghostly lantern shines from the sea caves under the cliffs every night. Now their boats keep disappearing.",
+"A message in a bottle washes up on the beach: 'Help! Trapped in the cave. Bring cake.'",
+"The lighthouse lamp has been stolen! Without it, ships will crash on the rocks. Wet footprints lead to the sea cave."],
+explore:[
+{t:"The Tide Pools",i:"🌊",r:"Rock pools full of starfish, crabs and glittering shells. The tide is coming in. Fast.",c:[
+C("Hurry across the rocks","sneaky",12,"You hop from rock to rock and make it across.","You slip into a pool. Crabs pinch!",null,{dmg:"1d4"}),
+C("Collect shells","nature",10,"One shell sings when you hold it to your ear. It's humming directions!","Just ordinary shells. Pretty, though.",{item:"Singing shell"}),
+C("Swim for it","strong",13,"Brrr! But you're through.","A wave knocks you back.",null,{dmg:"1d4"})]},
+{t:"The Smugglers' Store",i:"🛢️",r:"Barrels, crates and sacks, all stamped 'DEFINITELY NOT TREASURE'.",c:[
+C("Open a crate","strong",10,"Definitely treasure.","It's full of sand. Why?",{item:"20 gold coins"}),
+C("Check the barrels","sneaky",12,"One barrel has a secret tunnel inside!","Rotten fish! Everyone gags.",null,{dmg:"1d4"}),
+C("Read the shipping list","clever",10,"It says: 'Captain keeps the key in his hat.' Interesting...","It's in pirate code. Arr?")]},
+{t:"The Shipwreck",i:"🚢",r:"Half a ship sticks out of the sand, covered in barnacles. The captain's cabin door is still shut.",c:[
+C("Climb aboard","strong",12,"You haul everyone up onto the deck.","The rotten deck gives way.",null,{dmg:"1d6"}),
+C("Sneak into the cabin","sneaky",12,"You find the captain's compass. It points to treasure.","A crab is sleeping on the doorknob. It is not pleased.",{item:"Captain's compass"},{dmg:"1d4"}),
+C("Study the figurehead","clever",11,"The wooden mermaid is pointing at a secret passage.","She just stares into the distance. Spooky.")]},
+{t:"The Glowing Grotto",i:"✨",r:"The walls glow blue with tiny sea creatures. In the middle is a perfectly still pool, with something shiny at the bottom.",c:[
+C("Dive for it","strong",12,"A pearl that lets you breathe underwater!","Cold! You come up gasping.",{item:"Pearl of Breathing"},{dmg:"1d4"}),
+C("Fish it out with rope","clever",10,"Got it! A pearl that lets you breathe underwater.","The rope gets tangled round your feet.",{item:"Pearl of Breathing"}),
+C("Leave it alone","nature",8,"Wise! A giant clam snaps shut where your hand would have been.","You don't touch it, but a clam squirts you anyway.")]}
+],
+npcs:[
+{n:"Captain Polly",i:"🦜",look:"A very old parrot in a tiny pirate hat. She says she used to be captain of the ship.",voice:"Squawky. Repeats the last word of every sentence. Sentence!",want:"She wants a cracker. Any cracker.",qa:[["Who are you?","Captain Polly! Terror of the seas! Seas!"],["Where's the captain?","Gone bad, gone bad! Ghosty now! Ghosty!"],["Is there treasure?","Treasure! Lots! Don't tell! Tell!"]],reward:"Polly flies ahead and scouts the way. Everyone gets +2 on their next roll.",trick:"Polly falls for it. 'Clever! Clever!'",trickFail:"Polly pecks you. 'Liar! Liar!'"},
+{n:"Salty Sue",i:"🧜‍♀️",look:"A mermaid on a rock, polishing a spoon she thinks is a crown.",voice:"Dreamy and sing-song.",want:"She wants to know what her 'crown' is really called.",qa:[["Who are you?","I am Sue, princess of the deep. Do you like my crown?"],["Is that a spoon?","It is a CROWN. A very small, very shiny crown."],["What's in the cave?","Pirates who forgot how to stop being pirates."]],reward:"She sings a healing song. Everyone heals.",rfx:{healAll:"1d6"},trick:"She's so busy admiring her spoon she doesn't notice you leave.",trickFail:"She splashes you with her tail. Very wet."},
+{n:"Barnaby",i:"🧓",look:"An old smuggler stuck in a giant lobster pot.",voice:"Gruff sea dog. Says 'arr' and 'me hearties'.",want:"He wants to be let out of the lobster pot.",qa:[["How did you get in there?","Long story, me hearties. Involves a lobster and a bet. Arr."],["What's down there?","The captain's crew. Soggy lot. Never stop singing."],["Can you help us?","Get me out and I'll give ye something special. Arr."]],reward:"He gives you his lucky eyepatch.",rfx:{item:"Lucky eyepatch (reroll once)"},trick:"He's so confused he just says 'Arr?' and you walk past.",trickFail:"He throws a smelly old boot at you."}
+],
+fights:[
+{r:"Giant crabs scuttle sideways out of the sand, clacking their claws. Eels watch from the water.",m:["crab","eel"]},
+{r:"Soggy footsteps... Drowned sailors shuffle out of the water, dripping seaweed and singing.",m:["sailor","parrot"]},
+{r:"Skeleton parrots swoop from the ceiling, squawking 'Intruders!'",m:["parrot","crab"]}],
+puzzles:[
+{t:"The Anchor Chest",i:"🗝️",r:"A chest with a lock shaped like a ship's wheel. Numbers are carved around it: 3, 6, 9, 12, and a blank.",q:"What is the missing number? (3, 6, 9, 12, ?)",a:"15 (the 3 times table)",h:"Which times table is this?"},
+{t:"The Lighthouse Lamps",i:"🗼",r:"Three lamps: red, green and white. A sign says: 'Red goes left. Green goes right. White shines in the middle.'",q:"What order do the lamps go in, left to right?",a:"Red, white, green.",h:"Place the left and right ones first."},
+{t:"The Talking Door",i:"🚪",r:"A door made from an old ship's hull. A barnacle mouth says: 'What has a bottom at the top?'",q:"What is the answer?",a:"Your legs (your bottom is at the top of them!).",h:"Look down at yourself..."}],
+bosses:[
+{n:"Captain Barnacle-Bones",i:"☠️",hp:30,def:13,atk:4,dmg:"1d8",sp:{n:"Cannon Blast",t:"fires a tiny cannon at everyone",e:"all",c:.3,d:"1d4"},r:"A ghostly pirate captain with a barnacle beard stands on the deck of a wrecked ship. 'Arr! More crew for me ship! Or more treasure for me chest!'",half:"He whistles for his crew: two Drowned Sailors!",sum:["sailor",2],weak:"He's terribly ticklish.",weakFx:"A tickle attack (Sneaky, need 12) makes him giggle helplessly: he skips a turn.",fl:"His hat has a crab living in it."},
+{n:"Old Inky",i:"🐙",hp:34,def:12,atk:4,dmg:"1d6",sp:{n:"Tentacle Sweep",t:"sweeps tentacles at everyone",e:"all",c:.3,d:"1d4"},r:"Eight long tentacles rise from the black water, then two huge eyes. Old Inky is clutching the treasure.",half:"Ink sprays everywhere! The room goes dark. Everyone except Elves gets -2 to hit.",sum:null,weak:"She loves shiny things.",weakFx:"Throw her something shiny and she grabs it instead of attacking: she skips her next turn.",fl:"She blows bubbles when she's cross."}],
+ends:["The ghostly lantern goes out for good. The fishermen's boats are found tied up safely, and the harbour throws you a feast of fish and chips.","You row out of the cave as the sun sets, treasure piled high. The lighthouse beams again, and every ship comes safely home."]
+}
+];
+const RIDDLES=[
+["What has keys but can't open any doors?","A piano.","It makes music."],
+["The more you take, the more you leave behind. What am I?","Footsteps.","Think about walking."],
+["I follow you everywhere, but vanish in the dark. What am I?","Your shadow.","You need light to see me."],
+["What has to be broken before you can use it?","An egg.","Breakfast!"],
+["I'm tall when I'm young and short when I'm old. What am I?","A candle.","I burn."],
+["What gets wetter the more it dries?","A towel.","You use me after a bath."],
+["I have cities but no houses, rivers but no water. What am I?","A map.","Explorers use me."],
+["What can you catch but not throw?","A cold.","Atishoo!"],
+["I speak without a mouth and answer when you call. What am I?","An echo.","Shout in a cave."],
+["What has a head and a tail but no body?","A coin.","Heads or tails?"],
+["What has hands but can't clap?","A clock.","Tick tock."],
+["What has one eye but can't see?","A needle.","Used for sewing."],
+["What can fill a room but takes up no space?","Light.","Flick a switch."],
+["What has lots of teeth but can't bite?","A comb.","For your hair."],
+["Feed me and I grow. Give me water and I die. What am I?","Fire.","It's hot."],
+["What has legs but can't walk?","A table.","You eat at me."],
+["What runs but never walks, and has a bed but never sleeps?","A river.","It flows to the sea."],
+["What belongs to you, but other people use it more than you?","Your name.","People call you it."],
+["What goes up but never comes down?","Your age.","Happy birthday!"],
+["What has a neck but no head?","A bottle.","You drink from me."]
+];
+const TWISTS=[
+"The torches flicker out! Anyone who isn't an Elf gets -2 on rolls here until someone lights a torch.",
+"A tiny lost mouse starts following the party. If they're kind to it, it squeaks a warning later (+2 on one roll).",
+"The floor is slippery! Sneaky rolls need 2 more in this room.",
+"A friendly breeze blows through. Everyone heals 2 health.",
+"Echoes repeat everything... in squeaky voices. Players must talk in squeaky voices in this room!",
+"A glowing mushroom! Whoever eats it rolls a d6: 1-3 their hair turns blue, 4-6 they heal 1d6.",
+"Coins on the floor! Each player rolls a d6 to see how many gold coins they find.",
+"The walls start shuffling closer... The players have 2 real minutes to decide what to do!",
+"Sticky cobwebs everywhere. Strong rolls need 2 more in this room.",
+"Nothing strange happens here. Suspicious...",
+"A ghostly voice whispers a tip. The DM can give the players one free hint.",
+"Someone's stomach rumbles VERY loudly. Whoever rolled lowest last time must explain why."
+];
+const TREASURE=["Potion of Healing (1d8)","Bag of 20 gold coins","Rope that ties its own knots","Boots of Big Jumps","Lucky dice (reroll once)","Glow stone","Cloak of Quiet Steps (+2 Sneaky once)","Ring of Talking to Rats","Tin whistle that scares bats","Sandwich that never runs out","Shield charm (+1 Guard for one fight)","Invisible-ink pen","Golden key to somewhere","Snow globe with a tiny dragon inside","Mirror that shows the way out","Bottle of Thunder (2d6 to one enemy, once)","Map of a place nobody has visited","Hat that is always the right size"];
+
+// ===== ENGINE =====
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function seedOf(s){let h=1779033703^s.length;for(let i=0;i<s.length;i++){h=Math.imul(h^s.charCodeAt(i),3432918353);h=h<<13|h>>>19}h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return (h^h>>>16)>>>0}
+function mul(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const shuf=(a,r)=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function roll(n){const m=String(n).match(/(\d*)d(\d+)([+-]\d+)?/);if(!m)return{t:+n||0,r:[]};const c=+m[1]||1,s=+m[2],b=+(m[3]||0),rs=[];for(let i=0;i<c;i++)rs.push(1+Math.floor(Math.random()*s));return{t:rs.reduce((a,x)=>a+x,0)+b,r:rs}}
+const d20=()=>1+Math.floor(Math.random()*20);
+const dieMax=n=>{const m=String(n).match(/(\d*)d(\d+)/);return m?(+m[1]||1)*+m[2]:6};
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+
+const LENS={S:{n:"Short",d:"4 rooms · about 30 minutes",s:["explore","fight","puzzle","boss"]},M:{n:"Standard",d:"5 rooms · about 45 minutes",s:["explore","talk","fight","puzzle","boss"]},L:{n:"Long",d:"7 rooms · about an hour",s:["explore","talk","fight","explore","puzzle","fight","boss"]}};
+const DIFFS={E:{n:"Easy",d:"Fewer, weaker monsters",f:.5,m:.8,adj:-2},N:{n:"Normal",d:"A fair fight",f:.75,m:1,adj:0},H:{n:"Hard",d:"More monsters, tougher checks",f:1,m:1.25,adj:2}};
+const TIPS={hook:"Read slowly in a mysterious voice. Then go round the table: each player says their hero's name, class and one funny thing about them.",
+explore:"Read the room. Ask the door's question. Then ask: 'What do you do?' Let the quiet hero choose first.",
+talk:"Become the character! Use the voice. Players ask questions and you read out the answers.",
+fight:"Read it dramatically, then start the fight. The app keeps track of turns and health for you.",
+puzzle:"Read the puzzle twice. Give them time to think! Only use the hint if they're really stuck.",
+boss:"This is the big one! Use your scariest voice. Remember the weak spot: drop a hint if they're struggling.",
+end:"Read the ending, hand out treasure, and give everyone a cheer."};
+const TNAME={hook:"Start",explore:"Explore",talk:"Meet someone",fight:"Fight",puzzle:"Puzzle",boss:"Boss",end:"The end"};
+
+let S={mode:"club",club:{party:[],game:null},solo:{party:[],game:null},party:[],game:null,view:"home",ui:{set:"RANDOM",len:"M",diff:"N"},check:null,printHtml:"",dice:[]};
+function save(){S[S.mode].party=S.party;S[S.mode].game=S.game;try{localStorage.setItem("dclub_party",JSON.stringify(S.club.party));localStorage.setItem("dclub_game",JSON.stringify(S.club.game));localStorage.setItem("dclub_solo",JSON.stringify(S.solo))}catch(e){}}
+function setMode(m){save();S.mode=m;S.party=S[m].party;S.game=S[m].game;S.check=null}
+function load(){try{S.club.party=JSON.parse(localStorage.getItem("dclub_party")||"[]")||[];S.club.game=JSON.parse(localStorage.getItem("dclub_game")||"null");const so=JSON.parse(localStorage.getItem("dclub_solo")||"null");if(so&&so.party)S.solo=so}catch(e){}S.party=S.club.party;S.game=S.club.game}
+
+const cls=id=>CLASSES.find(c=>c.id===id)||CLASSES[0];
+const race=id=>RACES.find(r=>r.id===id)||RACES[0];
+const maxHp=p=>cls(p.cls).hp+race(p.race).hp+(p.bonusHp||0);
+const atkB=p=>3+Math.min(4,Math.floor((((p&&p.lvl)||1)-1)/2));
+const P=id=>S.party.find(p=>p.id===id);
+function mkPlayer(name,c,r){const p={id:"p"+Date.now().toString(36)+Math.floor(Math.random()*1e4),name:name||"Hero",cls:c,race:r,spot:0,heals:2,orc:false,lvl:1,bonusHp:0};p.hp=maxHp(p);return p}
+const NAMES=["Bramble","Pip","Moss","Tansy","Rook","Wren","Fizz","Clover","Bodkin","Juniper","Nettle","Quill","Sprocket","Thistle","Pebble","Mugwort"];
+function quiet(){if(!S.party.length)return null;let b=S.party[0];for(const p of S.party)if(p.spot<b.spot)b=p;return b}
+const setOf=code=>SETTINGS.find(s=>s.code===code);
+
+// ---------- generation ----------
+function makeCode(setCode){const s=setCode==="RANDOM"?rnd(SETTINGS).code:setCode;return s+"-"+(1000+Math.floor(Math.random()*9000))}
+function gen(code,len){
+ const set=SETTINGS.find(s=>code.startsWith(s.code+"-"));
+ const r=mul(seedOf(code+"|"+len));
+ const ex=shuf(set.explore,r),np=shuf(set.npcs,r),fi=shuf(set.fights,r),pu=shuf(set.puzzles,r),ri=shuf(RIDDLES,r),tw=shuf(TWISTS,r),tr=shuf(TREASURE,r);
+ const boss=set.bosses[Math.floor(r()*set.bosses.length)];
+ const k={explore:0,talk:0,fight:0,puzzle:0};let ti=0,rq=0;
+ const sc=[{type:"hook",title:set.name,icon:set.icon,read:set.hooks[Math.floor(r()*set.hooks.length)]}];
+ for(const t of LENS[len].s){
+  const twist=r()<.5?tw[ti++%tw.length]:null;
+  if(t==="explore"){const e=ex[k.explore++%ex.length];sc.push({type:t,title:e.t,icon:e.i,read:e.r,choices:e.c,riddle:ri[rq++],twist})}
+  else if(t==="talk"){const n=np[k.talk++%np.length];sc.push({type:t,title:n.n,icon:n.i,read:"Someone is here. "+n.look,npc:n,twist})}
+  else if(t==="fight"){const f=fi[k.fight++%fi.length];sc.push({type:t,title:MON[f.m[0]].name+" attack!",icon:MON[f.m[0]].icon,read:f.r,pool:f.m,twist})}
+  else if(t==="puzzle"){const p=pu[k.puzzle++%pu.length];sc.push({type:t,title:p.t,icon:p.i,read:p.r,q:p.q,a:p.a,h:p.h,twist})}
+  else sc.push({type:"boss",title:boss.n,icon:boss.i,read:boss.r,boss});
+ }
+ sc.push({type:"end",title:"Victory!",icon:"🏆",read:set.ends[Math.floor(r()*set.ends.length)],treasure:tr.slice(0,8)});
+ return{set:set.code,scenes:sc};
+}
+function newGame(code,len,diff){
+ const g=gen(code,len);
+ const keep=S.mode==="solo"&&S.game?S.game.loot.slice():[];
+ S.game={code,len,diff,set:g.set,scenes:g.scenes,idx:0,loot:keep,res:{},rev:{},fight:null,given:false,solo:S.mode==="solo"};
+ S.party.forEach(p=>{p.hp=maxHp(p);p.spot=0;p.heals=2;p.orc=false});
+ S.check=null;S.view="play";save();render();scrollTo(0,0);
+}
+const bossOf=g=>{const b=g.scenes.find(s=>s.type==="boss");return b&&b.boss};
+
+// ---------- effects ----------
+function hurt(p,d){p.hp-=d;if(p.hp<=0){if(p.race==="halforc"&&!p.orc){p.orc=true;p.hp=1;return ` Half-orc toughness: ${p.name} stays up with 1 health!`}p.hp=0;return ` ${p.name} is knocked out!`}return""}
+function healP(p,h){p.hp=Math.min(maxHp(p)+(p.bear>0?6:0),p.hp+h)}
+function applyFx(fx,p){const n=[];if(!fx)return n;
+ if(fx.dmg&&p){const d=roll(fx.dmg).t;n.push(`${p.name} takes ${d} damage.`+hurt(p,d))}
+ if(fx.heal&&p){const h=roll(fx.heal).t;healP(p,h);n.push(`${p.name} heals ${h}.`)}
+ if(fx.healAll){const h=roll(fx.healAll).t;S.party.forEach(q=>healP(q,h));n.push(`Everyone heals ${h}.`)}
+ if(fx.item){S.game.loot.push(fx.item);n.push(`Added to the bag: ${fx.item}.`)}
+ return n}
+function twistMod(t,p){const s=S.game&&S.game.scenes[S.game.idx];const w=(s&&s.twist)||"";let m=0;if(t==="sneaky"&&/Sneaky rolls need 2 more/.test(w))m+=2;if(t==="strong"&&/Strong rolls need 2 more/.test(w))m+=2;if(/torches flicker out/.test(w)&&!(p&&p.race==="elf"))m+=2;return m}
+function target(ch,p){return Math.max(5,ch.n+DIFFS[S.game.diff].adj+twistMod(ch.t,p))}
+function bonus(p,ch){return p&&cls(p.cls).good===ch.t?2:0}
+function resolve(pass,rolled){
+ const c=S.check,p=P(c.who),notes=[];
+ if(rolled)notes.push(rolled);
+ notes.push(...applyFx(pass?c.ch.pf:c.ch.ff,p));
+ if(p)p.spot++;
+ S.game.res[c.key]={who:p?p.name:"",pass,text:pass?c.ch.p:c.ch.f,notes};
+ S.check=null;save();render();
+}
+function npcChoices(n){return[
+ C("Help them with what they want","talk",8,n.reward,"They're grateful you tried, and let you pass anyway.",n.rfx),
+ C("Ask nicely to pass","talk",11,"They step aside and wave you on.","They aren't sure about you. Maybe help them first?"),
+ C("Trick them","talk",15,n.trick,n.trickFail,null,{dmg:"1d4"}),
+ C("Sneak past","sneaky",13,"You slip past while they look the other way.","They spot you! 'Oi! Rude!'")]}
+function puzChoices(s){return[
+ C("Force it open","strong",15,"With a mighty heave, it gives way!","It won't budge, and you hurt your shoulder.",null,{dmg:"1d4"}),
+ C("Search for a clue","clever",10,"You find a clue: "+s.h,"No clues here. Keep thinking!")]}
+
+// ---------- fights ----------
+const F=()=>S.game&&S.game.fight;
+function numberMons(ms){const c={};ms.forEach(m=>{if(m.boss)return;c[m.base]=(c[m.base]||0)+1});const s={};ms.forEach(m=>{if(m.boss)return;if(c[m.base]>1){s[m.base]=(s[m.base]||0)+1;m.name=MON[m.base].name+" "+s[m.base]}})}
+function mkMon(id,mult){const b=MON[id];const hp=Math.max(3,Math.round(b.hp*mult));return{base:id,name:b.name,icon:b.icon,hp,max:hp,def:b.def,atk:b.atk,dmg:b.dmg,sp:b.sp||null,fl:b.fl,skip:false,mark:false}}
+function startFight(){
+ const g=S.game,sc=g.scenes[g.idx],D0=DIFFS[g.diff],n=Math.max(1,S.party.length);let ms=[];const lv=S.party.reduce((a,p)=>a+(p.lvl||1),0)/n;const D={...D0,m:D0.m*(1+.15*(lv-1))};
+ if(sc.type==="fight"){const c=Math.min(6,Math.max(1,Math.round(n*D.f)));for(let i=0;i<c;i++)ms.push(mkMon((i%3===2&&sc.pool[1])?sc.pool[1]:sc.pool[0],D.m))}
+ else{const b=sc.boss,hp=Math.round((b.hp+4*n)*D.m);ms.push({boss:true,base:"boss",name:b.n,icon:b.i,hp,max:hp,def:b.def,atk:b.atk,dmg:b.dmg,sp:b.sp,fl:b.fl,weak:b.weak,weakFx:b.weakFx,skip:false,mark:false});if(g.diff==="H"&&b.sum)ms.push(mkMon(b.sum[0],D.m))}
+ const la=Math.min(4,Math.floor((lv-1)/3));ms.forEach(m=>{m.def+=la;m.atk+=la});
+ numberMons(ms);
+ S.party.forEach(p=>{p.skip=false;p.hidden=false;p.pet=false;p.bear=0;p.used=false;if(p.hp<=0)p.hp=1});
+ const ps=S.party.map((p,i)=>({id:p.id,e:p.race==="elf"?1:0,i})).sort((a,b)=>(b.e-a.e)||(a.i-b.i)).map(x=>({k:"p",id:x.id}));
+ g.fight={ms,order:[...ps,...ms.map((m,i)=>({k:"m",i}))],t:0,round:1,log:[],half:false,over:null,ui:{},banner:null};
+ beginTurn();save();render();
+}
+const cur=()=>{const f=F(),o=f.order[f.t];return o.k==="p"?{k:"p",p:P(o.id)}:{k:"m",m:f.ms[o.i]}};
+function valid(o){return o.k==="p"?!!P(o.id):S.game.fight.ms[o.i].hp>0}
+function log(t){F().log.unshift(t);if(F().log.length>40)F().log.pop()}
+function beginTurn(){const f=F();f.ui={};const c=cur();
+ if(c.k==="p"){const p=c.p;if(!p)return;
+  if(p.hp>0&&p.pet){const al=f.ms.filter(m=>m.hp>0);if(al.length){const m=rnd(al),d=roll("1d4").t;log(`🐾 ${p.name}'s animal friend bites ${m.name} for ${d}!`);hurtM(m,d)}}
+  if(p.hp<=0)f.ui.step="ko";else if(p.skip)f.ui.step="skip";
+ }else{const st=S.party.filter(p=>p.hp>0);f.ui.target=st.length?rnd(st).id:null;if(c.m.skip)f.ui.step="skip"}
+}
+function nextTurn(){const f=F();if(f.over)return;const c=cur();
+ if(c.k==="p"&&c.p){if(c.p.skip&&f.ui.step==="skip")c.p.skip=false;if(c.p.bear>0){c.p.bear--;if(c.p.bear===0){c.p.hp=Math.min(c.p.hp,maxHp(c.p));log(`🐻 ${c.p.name} turns back from a bear.`)}}}
+ if(c.k==="m"&&f.ui.step==="skip")c.m.skip=false;
+ for(let n=0;n<=f.order.length;n++){f.t++;if(f.t>=f.order.length){f.t=0;f.round++}if(valid(f.order[f.t]))break}
+ beginTurn();save();
+ if(S.mode==="solo"&&!F().over){const c=cur();if(c.k==="m"&&F().ui.step!=="skip"){monsterAct();return}}
+ render();
+}
+function hurtM(m,d){const f=F();m.hp=Math.max(0,m.hp-d);if(m.hp===0)log(`💥 ${m.name} is defeated!`);
+ if(m.boss&&!f.half&&m.hp>0&&m.hp<=m.max/2){f.half=true;const b=S.game.scenes[S.game.idx].boss;f.banner=b.half;log("⚠️ "+b.half);
+  if(b.sum){const D=DIFFS[S.game.diff];for(let i=0;i<b.sum[1];i++){const nm=mkMon(b.sum[0],D.m);f.ms.push(nm);f.order.push({k:"m",i:f.ms.length-1})}numberMons(f.ms)}
+  if(b.heal){m.hp+=b.heal}}
+ checkEnd()}
+function checkEnd(){const f=F();if(f.over)return;
+ if(f.ms.every(m=>m.hp<=0)){f.over="win";S.party.forEach(p=>{if(p.hp<=0)p.hp=1;p.bear=0;p.hp=Math.min(p.hp,maxHp(p))});log("🏆 Victory!")}
+ else if(S.party.length&&S.party.every(p=>p.hp<=0)){f.over="lose";log("😵 Everyone is knocked out...")}}
+function monsterAct(){const f=F(),m=cur().m,tp=P(f.ui.target);if(!tp)return;
+ const sp=m.sp,use=sp&&Math.random()<sp.c;let t;
+ if(use&&sp.e==="all"){const parts=[];S.party.filter(p=>p.hp>0).forEach(p=>{const d=roll(sp.d||"1d4").t;parts.push(`${p.name} ${d}`+hurt(p,d))});t=`${m.icon} ${m.name} uses ${sp.n}! It ${sp.t}. Damage: ${parts.join(", ")}.`}
+ else{const r=d20(),a=r+m.atk,g=cls(tp.cls).guard,hit=r===20||(r!==1&&a>=g);
+  if(hit){const d=roll(m.dmg).t;t=`${m.icon} ${m.name} attacks ${tp.name}: rolled ${r}+${m.atk}=${a} vs Guard ${g}. HIT for ${d} damage!`+hurt(tp,d);if(use&&sp.e==="skip"&&tp.hp>0){tp.skip=true;t+=` ${sp.n}! It ${sp.t} ${tp.name}, who skips their next turn.`}}
+  else t=`${m.icon} ${m.name} attacks ${tp.name}: rolled ${r}+${m.atk}=${a} vs Guard ${g}. Missed!`}
+ log(t);f.ui.step="done";f.ui.res=t;checkEnd();save();render()}
+function special(p,arg){const f=F(),c=cls(p.cls);let t="";const al=f.ms.filter(m=>m.hp>0);
+ switch(c.id){
+ case"fighter":{const m=f.ms[arg],d=roll("2d6").t;t=`⚔️ ${p.name} uses Mighty Blow on ${m.name}: ${d} damage!`;log(t);hurtM(m,d);break}
+ case"barbarian":{const parts=al.map(m=>{const d=roll("2d6").t;hurtM(m,d);return`${m.name} ${d}`});t=`🪓 ${p.name} SMASHES! ${parts.join(", ")}.`;const r=d20();const others=S.party.filter(q=>q!==p&&q.hp>0);if(r<8&&others.length){const q=rnd(others),d=roll("1d4").t;t+=` Oops! Rolled ${r}: ${q.name} gets clonked for ${d}.`+hurt(q,d)}else t+=` Rolled ${r}: no friends clonked.`;log(t);break}
+ case"rogue":p.hidden=true;t=`🗡️ ${p.name} vanishes into the shadows. Their next attack auto-hits with +1d6.`;log(t);break;
+ case"wizard":{const parts=al.map(m=>{const d=roll("1d6").t;hurtM(m,d);return`${m.name} ${d}`});t=`🔥 ${p.name} casts FIREBALL! ${parts.join(", ")}.`;log(t);break}
+ case"healer":{const q=P(arg),h=roll("1d8").t+2;healP(q,h);p.heals--;t=`✨ ${p.name} heals ${q.name} for ${h}. (${p.heals} heal${p.heals===1?"":"s"} left this adventure)`;log(t);break}
+ case"ranger":p.pet=true;t=`🏹 ${p.name} calls their animal friend! It will bite a monster at the start of each of ${p.name}'s turns.`;log(t);break;
+ case"bard":if(arg==="ally"){t=`🪕 ${p.name} sings an encouraging song! One friend may reroll a dice.`}else{const m=f.ms[arg];m.skip=true;t=`🪕 ${p.name} sings so beautifully that ${m.name} stops to listen. It skips its next turn.`}log(t);break;
+ case"scholar":{const m=f.ms[arg];m.mark=true;t=`📚 ${p.name} spots ${m.name}'s weak spot! The next hit on it does +1d6.`+(m.boss?` Also: ${m.weak} ${m.weakFx}`:"");log(t);break}
+ case"shapeshifter":p.bear=3;p.hp+=6;t=`🐻 ${p.name} turns into a BEAR! +6 health, attacks do 1d10 for 2 turns. ROAR!`;log(t);break}
+ if(c.id!=="healer")p.used=true;f.ui={step:"done",res:t};checkEnd();save();render()}
+
+// ---------- rendering helpers ----------
+const hpBar=(h,m)=>`<div class="bar"><i style="width:${Math.max(0,Math.min(100,h/m*100))}%"></i></div>`;
+const progress=g=>`<div class="prog">${g.scenes.map((s,i)=>`<i class="${i<g.idx?"d":i===g.idx?"c":""}"></i>`).join("")}</div>`;
+function chipBtn(p,act,extra=""){const q=quiet();return`<button class="btn g s" data-a="${act}" data-id="${p.id}" ${extra}>${cls(p.cls).icon} ${esc(p.name)}${q&&q.id===p.id?" 🔦":""}</button>`}
+
+function render(){
+ const v=S.view,app=$("#app");
+ if(v==="play"&&!S.game)S.view="new";
+ app.innerHTML=(S.view==="play"&&S.mode==="solo")?vSolo():({home:vHome,new:vNew,play:vPlay,party:vParty,rules:vRules,print:vPrint})[S.view]();
+ renderSpot();
+ document.documentElement.style.setProperty("--set",S.game&&S.view==="play"?setOf(S.game.set).col:"#8a6d3b");
+}
+function renderSpot(){const q=S.mode==="solo"?null:quiet();$("#spot .in").innerHTML=S.party.length?(S.mode==="solo"?`<span class="pc q">⚔️ Solo quest</span>`:"")+(q?`<span class="pc q" title="Has had the fewest goes">🔦 Ask <b>${esc(q.name)}</b> first</span>`:"")+S.party.map(p=>`<span class="pc ${p.hp<=0?"ko":""}">${cls(p.cls).icon} <b>${esc(p.name)}</b> ${p.hp}/${maxHp(p)} · ${S.mode==="solo"?"Lv "+(p.lvl||1):"⭐"+p.spot}${hpBar(p.hp,maxHp(p))}</span>`).join(""):`<span class="mut">No heroes yet. Add the party in 👥 Party.</span>`}
+
+function vHome(){const g=S.game;return`
+<section class="hero"><div><h1>Dungeon Club</h1><p>An adventure maker for young Dungeon Masters. Make a dungeon, read it aloud, and let the app keep the rules, the dice and the health so the game stays fair.</p>
+</div>
+<div class="door">🗝️</div></section>
+<h2 class="sec">How do you want to play?</h2>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))">${[["club","🧙","Club mode","One child is the Dungeon Master and runs the adventure for friends, using real dice."],["solo","⚔️","Solo quest","Play on your own! Control a whole party of heroes. The computer is the Dungeon Master."]].map(([m,ic,t,d])=>{const sg=m===S.mode?S.game:S[m].game,sp=m===S.mode?S.party:S[m].party;return`<div class="tile" style="cursor:default"><span class="ic">${ic}</span><b>${t}</b><p style="margin:4px 0 12px">${d}</p><div class="row">${sg?`<button class="btn" data-a="cont" data-m="${m}">▶ Continue (${esc(setOf(sg.set).name)})</button>`:""}<button class="btn ${sg?"g":""}" data-a="mode" data-m="${m}" data-v="new">✨ New ${m==="solo"?"quest":"adventure"}</button><button class="btn g" data-a="mode" data-m="${m}" data-v="party">👥 ${m==="solo"?"Heroes":"Party"} (${sp.length})</button></div></div>`}).join("")}</div>
+<h2 class="sec">How a session works</h2>
+<div class="grid">${[["👥","1. Make the party","Each player picks a class and a race. Their health is worked out for them."],["✨","2. Make the adventure","Pick a place, a length and a difficulty. You get a code like CRYPT-4821. Same code, same adventure."],["📜","3. Read it aloud","Each room has words to read, a question at the door and choices. The app tells players what to roll."],["⚔️","4. Fight!","The app runs the turns, rolls for monsters and tracks everyone's health."]].map(x=>`<div class="tile"><span class="ic">${x[0]}</span><b>${x[1]}</b>${x[2]}</div>`).join("")}</div>
+<h2 class="sec">Tips for the Dungeon Master</h2>
+<div class="card"><ul style="margin:0;padding-left:20px">
+<li>You're the storyteller AND the referee. Be fair, be dramatic, have fun.</li>
+<li>Give every hero a go. The 🔦 at the bottom shows who has had the fewest turns.</li>
+<li>If someone tries something the app doesn't list, press <b>Something else?</b> If it's silly, the dungeon says NO.</li>
+<li>Do voices! The app tells you how each character speaks.</li>
+<li>The app's numbers are final. No arguing with the dice!</li></ul></div>`}
+
+function vNew(){const u=S.ui;return modeTip()+`
+<h2 class="sec">Choose a place</h2>
+<div class="grid">${[{code:"RANDOM",name:"Surprise me",icon:"🎲",mood:"Random"},...SETTINGS].map(s=>`<button class="tile ${u.set===s.code?"on":""}" data-a="ui" data-k="set" data-val="${s.code}"><span class="ic">${s.icon}</span><b>${s.name}</b>${s.mood}</button>`).join("")}</div>
+<h2 class="sec">How long?</h2>
+<div class="grid">${Object.entries(LENS).map(([k,l])=>`<button class="tile ${u.len===k?"on":""}" data-a="ui" data-k="len" data-val="${k}"><b>${l.n}</b>${l.d}</button>`).join("")}</div>
+<h2 class="sec">How hard?</h2>
+<div class="grid">${Object.entries(DIFFS).map(([k,l])=>`<button class="tile ${u.diff===k?"on":""}" data-a="ui" data-k="diff" data-val="${k}"><b>${l.n}</b>${l.d}</button>`).join("")}</div>
+<div class="row" style="margin:22px 0"><button class="btn" data-a="make">${S.mode==="solo"?"⚔️ Start the quest":"✨ Make my adventure"}</button>${S.party.length?"":`<span class="mut">Tip: add your party first in 👥 Party, so the fights are the right size.</span>`}</div>
+<h2 class="sec">Got a code?</h2>
+<div class="card pt"><p style="margin-top:0">Type a code to get the same adventure again, e.g. so a DM can practise at home. Pick the same length above.</p>
+<div class="row"><input id="codeIn" placeholder="e.g. CRYPT-4821" style="text-transform:uppercase;background:#fff;color:#000;border-color:#bba" autocomplete="off"><button class="btn" data-a="loadcode">Load</button></div><p id="codeErr" style="color:#a2301c;margin-bottom:0"></p></div>`}
+
+function modeTip(){return S.mode==="solo"?`<div class="tip">⚔️ <b>Solo quest:</b> you control all of these heroes and the computer is the DM. 3 or 4 heroes is best. Heroes level up after each quest. <button class="btn g s" data-a="mode" data-m="club" data-v="${S.view}">Switch to Club mode</button></div>`:`<div class="tip">🧙 <b>Club mode:</b> one hero per player, with a child as the DM. <button class="btn g s" data-a="mode" data-m="solo" data-v="${S.view}">Switch to Solo quest</button></div>`}
+function vRules(){return`
+<h2 class="sec">Club Rules (for players)</h2>
+<div class="card rules"><ol style="margin:0;padding-left:24px">
+<li><b>On your turn,</b> say what your hero does.</li>
+<li><b>The DM tells you what to roll.</b> Usually a d20 (the 20-sided dice).</li>
+<li><b>Roll the number or higher</b> and it works!</li>
+<li><b>+2</b> if it's what your class is good at: 💪 Strong, 👣 Sneaky, 🧠 Clever, 💬 Talk or 🌿 Nature.</li>
+<li><b>Attacking:</b> roll a d20 and add 3. Beat the monster's Defence to hit. Then roll your weapon's damage dice.</li>
+<li><b>Monsters</b> hit you if they beat your <b>Guard</b>.</li>
+<li><b>Your special</b> can be used once per fight (Healers: twice per adventure).</li>
+<li><b>0 health means knocked out,</b> not dead. A friend can spend their turn to help you up with 1 health.</li>
+<li><b>Be kind.</b> Everyone gets a go. No arguing with the dice!</li></ol></div>
+<h2 class="sec">Classes</h2>
+<div class="card"><div style="overflow-x:auto"><table class="stack"><thead><tr><th>Class</th><th>Health</th><th>Guard</th><th>Weapon</th><th>Good at</th><th>Special</th></tr></thead><tbody>${CLASSES.map(c=>`<tr><td><b>${c.icon} ${c.name}</b></td><td>${c.hp}</td><td>${c.guard}</td><td>${c.weapon} ${c.die}${c.range?" (range)":""}</td><td>${TYPES[c.good]}</td><td><b>${c.special}:</b> ${c.spec}</td></tr>`).join("")}</tbody></table></div></div>
+<h2 class="sec">Races</h2>
+<div class="card"><table class="stack"><thead><tr><th>Race</th><th>Health</th><th>Perk</th></tr></thead><tbody>${RACES.map(r=>`<tr><td><b>${r.name}</b></td><td>${r.hp>0?"+":""}${r.hp}</td><td>${r.perk}</td></tr>`).join("")}</tbody></table>
+<p class="mut" style="margin-bottom:0">Health = class health + race number. A Dwarf Fighter has 22 + 4 = 26.</p></div>`}
+
+function vParty(){const g=S.game;return modeTip()+`
+<h2 class="sec">${S.mode==="solo"?"Your heroes":"The party"}</h2>
+<div class="card pt">${S.party.length?`<div style="overflow-x:auto"><table><thead><tr><th>Hero</th><th>Class</th><th>Race</th><th>Health</th><th></th></tr></thead><tbody>${S.party.map(p=>`<tr><td><input value="${esc(p.name)}" data-a="pname" data-id="${p.id}" style="width:9em" aria-label="Hero name"></td>
+<td><select data-a="pcls" data-id="${p.id}" aria-label="Class">${CLASSES.map(c=>`<option value="${c.id}" ${c.id===p.cls?"selected":""}>${c.icon} ${c.name}</option>`).join("")}</select></td>
+<td><select data-a="prace" data-id="${p.id}" aria-label="Race">${RACES.map(r=>`<option value="${r.id}" ${r.id===p.race?"selected":""}>${r.name}</option>`).join("")}</select></td>
+<td style="white-space:nowrap"><button class="btn g s" data-a="php" data-id="${p.id}" data-d="-1">−</button> <b>${p.hp}/${maxHp(p)}</b> <button class="btn g s" data-a="php" data-id="${p.id}" data-d="1">+</button></td>
+<td style="white-space:nowrap"><button class="btn g s" data-a="pup" data-id="${p.id}" aria-label="Move up">↑</button> <button class="btn r s" data-a="pdel" data-id="${p.id}" aria-label="Remove">✕</button></td></tr>`).join("")}</tbody></table></div>`:`<p style="margin-top:0">No heroes yet. Add 3 to 5 players.</p>`}
+<h3 style="margin-top:16px">Add a hero</h3>
+<div class="row"><input id="nName" placeholder="Hero name" style="background:#fff;color:#000;border-color:#bba">
+<select id="nCls" style="background:#fff;color:#000;border-color:#bba">${CLASSES.map(c=>`<option value="${c.id}">${c.icon} ${c.name}</option>`).join("")}</select>
+<select id="nRace" style="background:#fff;color:#000;border-color:#bba">${RACES.map(r=>`<option value="${r.id}">${r.name}</option>`).join("")}</select>
+<button class="btn" data-a="padd">Add</button><button class="btn g" data-a="prand">🎲 Random hero</button>${S.mode==="solo"?`<button class="btn g" data-a="squick">⚡ Quick party (Fighter, Rogue, Wizard, Healer)</button>`:""}</div>${S.mode==="solo"&&S.party.length?`<div class="row" style="margin-top:12px"><button class="btn" data-a="go" data-v="${S.game?"play":"new"}">⚔️ ${S.game?"Back to the quest":"Choose a quest"}</button></div>`:""}
+<p class="mut">Seating order = turn order (Elves always go first in fights). Use ↑ to move a hero up.</p>
+<div class="row"><button class="btn g s" data-a="pheal">❤️ Everyone to full health</button><button class="btn g s" data-a="pspot">⭐ Reset turn stars</button></div></div>
+${S.party.length?`<h2 class="sec">Hero cards</h2><div class="grid">${S.party.map(p=>{const c=cls(p.cls),r=race(p.race);return`<div class="card"><h3>${c.icon} ${esc(p.name)}</h3><div class="mut">${S.mode==="solo"?"Level "+(p.lvl||1)+" ":""}${r.name} ${c.name}</div><p style="margin:8px 0 0">❤️ ${maxHp(p)} · 🛡️ Guard ${c.guard} · ${c.weapon} ${c.die}<br>${TYPES[c.good]} +2<br><b>${c.special}:</b> ${c.spec}<br><b>${r.name}:</b> ${r.perk}</p></div>`}).join("")}</div>`:""}
+<h2 class="sec">The bag (shared treasure)</h2>
+<div class="card">${g&&g.loot.length?g.loot.map((l,i)=>`<div class="row" style="justify-content:space-between;border-bottom:1px solid #0002;padding:4px 0"><span>🎒 ${esc(l)}</span><button class="btn g s" data-a="lootdel" data-i="${i}">Used it</button></div>`).join(""):`<span class="mut">Empty. Treasure found in rooms goes here.</span>`}</div>`}
+
+// ---------- play ----------
+function vPlay(){const g=S.game,s=g.scenes[g.idx],set=setOf(g.set);
+ let h=`<div class="art"><div class="big">${s.icon}</div><div><span class="chip">${TNAME[s.type]}</span><span class="chip">Room ${g.idx+1} of ${g.scenes.length}</span><span class="chip">${esc(g.code)} · ${LENS[g.len].n} · ${DIFFS[g.diff].n}</span><h2>${esc(s.title)}</h2><div class="mut">${set.name}</div></div></div>${progress(g)}
+ <div class="tip">🧙 <b>DM:</b> ${TIPS[s.type]}</div>
+ <div class="read"><span class="lab">📜 Read this aloud</span>${esc(s.read)}</div>`;
+ if(s.twist)h+=`<div class="twist">🌀 <b>Twist!</b> ${esc(s.twist)}</div>`;
+ h+=({hook:pHook,explore:pExplore,talk:pTalk,fight:pFight,puzzle:pPuzzle,boss:pFight,end:pEnd})[s.type](s,g);
+ const fightOn=(s.type==="fight"||s.type==="boss")&&g.fight&&!g.fight.over;
+ h+=`<div class="row" style="justify-content:space-between;margin:24px 0"><button class="btn g" data-a="prev" ${g.idx===0?"disabled":""}>◀ Back</button>${g.idx<g.scenes.length-1?`<button class="btn" data-a="next">${fightOn?"Skip fight ▶":"Next room ▶"}</button>`:`<button class="btn" data-a="go" data-v="new">✨ New adventure</button>`}</div>`;
+ return h}
+function pHook(s,g){return S.party.length?`<div class="card"><h3>Meet the heroes</h3><div class="grid">${S.party.map(p=>`<div>${cls(p.cls).icon} <b>${esc(p.name)}</b><br><span class="mut">${race(p.race).name} ${cls(p.cls).name}</span></div>`).join("")}</div></div>`:`<div class="banner">No heroes yet! Add the party in 👥 Party before you start.</div>`}
+function choiceBlock(key,ch){const g=S.game,r=g.res[key],open=S.check&&S.check.key===key;
+ return`<div class="choice"><div class="top"><button class="btn ${r?"g":""}" data-a="pick" data-key="${key}">${esc(ch.l)}</button><span class="need">${TYPES[ch.t]||""} · need <b>${target(ch)}</b>+</span></div>
+ ${open?checkPanel():""}${r?`<div class="res ${r.pass?"p":"f"}"><b>${r.pass?"✅ It works!":"❌ It doesn't work."}</b> ${r.who?`(${esc(r.who)})`:""} ${esc(r.text)} ${r.notes.map(n=>`<br><small>${esc(n)}</small>`).join("")}</div>`:""}</div>`}
+function checkPanel(){const c=S.check;
+ if(c.pick){return`<div class="check"><p class="big" style="margin-top:0">What kind of action is it?</p><div class="who">${Object.entries(TYPES).map(([k,v])=>`<button class="btn g" data-a="xtype" data-t="${k}">${v}</button>`).join("")}</div><button class="btn g s" data-a="cancel">Cancel</button></div>`}
+ const p=P(c.who),ch=c.ch,t=target(ch,p),b=bonus(p,ch);
+ return`<div class="check"><p style="margin-top:0"><b>Who is doing it?</b></p><div class="who">${S.party.filter(x=>x.hp>0).map(x=>`<button class="btn g s ${x.id===c.who?"on":""}" data-a="cwho" data-id="${x.id}">${cls(x.cls).icon} ${esc(x.name)}${quiet()&&quiet().id===x.id?" 🔦":""}</button>`).join("")||`<span class="mut">No heroes standing!</span>`}</div>
+ ${p?`<p class="big">${esc(p.name)}: roll a d20${b?` and add 2 (${cls(p.cls).name}s are good at this)`:""}. Need <b>${t}</b> or more.</p><p class="mut" style="margin:0 0 8px">${race(p.race).name} perk: ${race(p.race).perk}</p>
+ <div class="row"><button class="btn k" data-a="cres" data-p="1">✅ Made it</button><button class="btn r" data-a="cres" data-p="0">❌ Missed</button><button class="btn g" data-a="croll">🎲 Roll for me</button><button class="btn g s" data-a="cancel">Cancel</button></div>`:`<button class="btn g s" data-a="cancel">Cancel</button>`}</div>`}
+function somethingElse(){const g=S.game,keys=Object.keys(g.res).filter(k=>k.startsWith(g.idx+"-x"));const open=S.check&&S.check.key.startsWith(g.idx+"-x")&&!g.res[S.check.key];
+ return`<div class="choice"><div class="top"><button class="btn g" data-a="xelse">🤔 Something else?</button><span class="need">DM: could it work here? If it's silly, say "The dungeon says NO!" If it could work, it needs <b>${target({n:12})}</b>+.</span></div>${open?checkPanel():""}
+ ${keys.map(k=>{const r=g.res[k];return`<div class="res ${r.pass?"p":"f"}"><b>${r.pass?"✅":"❌"}</b> ${esc(r.who)}: ${esc(r.text)}${r.notes.map(n=>`<br><small>${esc(n)}</small>`).join("")}</div>`}).join("")}</div>`}
+function revBtn(key,label,content){const on=S.game.rev[key];return`<button class="btn g s" data-a="rev" data-key="${key}">${on?"Hide":label}</button>${on?`<div class="ans">${content}</div>`:""}`}
+function pExplore(s,g){const i=g.idx;return`<div class="q"><b>❓ Before they can go in, a voice asks:</b><div class="qq">${esc(s.riddle[0])}</div><div class="row">${revBtn(i+"-h","💡 Hint (Scholars get this free)",esc(s.riddle[2]))}${revBtn(i+"-a","🔑 Answer (DM only!)",esc(s.riddle[1]))}</div></div>
+ <h3 style="margin-top:18px">What do you do?</h3>${s.choices.map((ch,ci)=>choiceBlock(i+"-"+ci,ch)).join("")}${somethingElse()}`}
+function pTalk(s,g){const n=s.npc,i=g.idx,b=bossOf(g);const qa=[...n.qa];if(b)qa.push(["Do you know anything about "+b.n+"?","Shh... I heard something once. "+b.weak]);
+ return`<div class="card npc"><div class="face">${n.i}</div><div><h3>${esc(n.n)}</h3><p style="margin:0">${esc(n.look)}</p><p style="margin:6px 0 0">🎭 <b>DM voice:</b> ${esc(n.voice)}</p><p style="margin:6px 0 0">💭 <b>What they want:</b> ${esc(n.want)}</p></div></div>
+ <h3 style="margin-top:18px">The players can ask...</h3>${qa.map((x,qi)=>`<div class="qa">${revBtn(i+"-q"+qi,"❔ "+esc(x[0]),"💬 "+esc(x[1]))}</div>`).join("")}
+ <h3 style="margin-top:18px">What do you do?</h3>${npcChoices(n).map((ch,ci)=>choiceBlock(i+"-"+ci,ch)).join("")}${somethingElse()}`}
+function pPuzzle(s,g){const i=g.idx,r=g.res[i+"-solve"];return`<div class="q"><b>🧩 The puzzle</b><div class="qq">${esc(s.q)}</div><div class="row">${revBtn(i+"-h","💡 Hint (Scholars get this free)",esc(s.h))}${revBtn(i+"-a","🔑 Answer (DM only!)",esc(s.a))}</div>
+ <p style="margin-bottom:6px">When the players say their answer, was it right?</p><div class="row"><button class="btn k" data-a="solve" data-p="1">✅ Correct!</button><button class="btn r" data-a="solve" data-p="0">❌ Wrong</button></div>
+ ${r?`<div class="res ${r.pass?"p":"f"}">${r.pass?"✅ <b>Click... clunk... the way opens!</b> Well solved, heroes.":"❌ <b>ZAP!</b> A spark jumps out. Whoever answered loses 1 health (tap them below). Try again!"}</div>${r.pass?"":`<div class="who">${S.party.map(p=>`<button class="btn g s" data-a="zap" data-id="${p.id}">⚡ ${esc(p.name)}</button>`).join("")}</div>`}`:""}</div>
+ <h3 style="margin-top:18px">Or try something else...</h3>${puzChoices(s).map((ch,ci)=>choiceBlock(i+"-"+ci,ch)).join("")}${somethingElse()}`}
+function pEnd(s,g){return`<div class="card"><h3>🏆 Treasure!</h3><p style="margin-top:0">Each hero gets one treasure:</p>${S.party.map((p,i)=>`<div>${cls(p.cls).icon} <b>${esc(p.name)}</b>: ${esc(s.treasure[i%s.treasure.length])}</div>`).join("")||`<div>${s.treasure.slice(0,4).map(esc).join(", ")}</div>`}
+ <div class="row" style="margin-top:10px"><button class="btn" data-a="givet" ${g.given?"disabled":""}>${g.given?"Added to the bag ✓":"🎒 Add treasure to the bag"}</button></div></div>
+ <div class="card" style="margin-top:12px"><h3>✍️ For next time</h3><p style="margin:0">Pick one player to write a <b>"Previously on..."</b> for next session: three sentences about what happened, starting with the bravest (or silliest) moment.</p></div>
+ <div class="card" style="margin-top:12px"><h3>⭐ Turn stars</h3><p style="margin:0">${S.party.map(p=>`${esc(p.name)} ⭐${p.spot}`).join(" · ")}</p><p class="mut" style="margin-bottom:0">Did everyone get a fair go?</p></div>`}
+
+function pFight(s,g){const f=g.fight;
+ if(!f){const b=s.boss,n=Math.max(1,S.party.length),D=DIFFS[g.diff];
+  const prev=s.type==="boss"?`<div class="mon"><div class="hd"><span class="e">${b.i}</span><div><b>${esc(b.n)}</b><div class="stat">❤️ ${Math.round((b.hp+4*n)*D.m)} · 🛡️ Defence ${b.def} · ⚔️ +${b.atk}, ${b.dmg}</div></div></div><p class="stat" style="margin:6px 0 0">💥 ${b.sp.n}. 🎯 Weak spot: ${esc(b.weak)} ${esc(b.weakFx)}</p></div>`:
+  `<p class="mut">Monsters: about ${Math.min(6,Math.max(1,Math.round(n*D.f)))} for ${n} hero${n>1?"es":""}.</p><div class="mons">${s.pool.map(id=>{const m=MON[id];return`<div class="mon"><div class="hd"><span class="e">${m.icon}</span><div><b>${m.name}</b><div class="stat">❤️ ${Math.round(m.hp*D.m)} · 🛡️ ${m.def} · ⚔️ +${m.atk}, ${m.dmg}</div></div></div><p class="stat" style="margin:6px 0 0">${esc(m.fl)}</p></div>`}).join("")}</div>`;
+  return prev+(S.party.length?`<div class="row" style="margin-top:16px"><button class="btn r" data-a="fstart" style="font-size:22px">⚔️ Start the fight!</button></div>`:`<div class="banner">Add heroes in 👥 Party first!</div>`)}
+ const c=cur();let h="";
+ if(f.banner)h+=`<div class="banner">⚠️ ${esc(f.banner)} <button class="btn g s" data-a="fban">OK</button></div>`;
+ h+=`<div class="order">${f.order.map((o,i)=>{const x=o.k==="p"?P(o.id):f.ms[o.i];if(!x)return"";const dead=o.k==="m"?x.hp<=0:x.hp<=0;return`<span class="${i===f.t?"c":""} ${dead?"x":""}">${o.k==="p"?cls(x.cls).icon:x.icon} ${esc(x.name)}</span>`}).join("")}</div>`;
+ h+=turnPanel(c,f);
+ h+=`<h3 style="margin-top:16px">Monsters</h3><div class="mons">${f.ms.map((m,i)=>`<div class="mon ${m.hp<=0?"dead":""} ${c.k==="m"&&c.m===m?"cur":""}"><div class="hd"><span class="e">${m.icon}</span><div style="flex:1"><b>${esc(m.name)}</b><div class="stat">🛡️ Defence ${m.def} · ⚔️ +${m.atk}, ${m.dmg}${m.skip?" · 😵 skips next turn":""}${m.mark?" · 🎯 weak spot":""}</div></div></div>
+  <div style="margin:6px 0"><b>❤️ ${m.hp}/${m.max}</b>${hpBar(m.hp,m.max)}</div>
+  ${m.sp?`<div class="stat">💥 ${m.sp.n}: ${m.sp.t}</div>`:""}${m.boss?`<div class="stat">🎯 ${esc(m.weak)} ${esc(m.weakFx)}</div><button class="btn g s" data-a="weak" data-i="${i}" style="margin-top:6px">Weak spot used: skip its turn</button>`:""}
+  <div class="row" style="margin-top:6px;gap:4px">${[1,2,5].map(d=>`<button class="btn g s" data-a="mhp" data-i="${i}" data-d="-${d}">−${d}</button>`).join("")}<button class="btn g s" data-a="mhp" data-i="${i}" data-d="1">+1</button></div></div>`).join("")}</div>`;
+ h+=`<h3 style="margin-top:16px">Heroes</h3><div class="mons">${S.party.map(p=>{const k=cls(p.cls);return`<div class="hcard ${p.hp<=0?"ko":""} ${c.k==="p"&&c.p===p?"cur":""}"><b>${k.icon} ${esc(p.name)}</b> <span class="stat">${race(p.race).name} ${k.name} · 🛡️ Guard ${k.guard}</span>
+  <div style="margin:6px 0"><b>❤️ ${p.hp}/${maxHp(p)}</b>${p.hp<=0?" 😵 knocked out":""}${hpBar(p.hp,maxHp(p))}</div>
+  <div class="stat">${p.skip?"😵 skips next turn · ":""}${p.hidden?"🗡️ hidden · ":""}${p.pet?"🐾 pet · ":""}${p.bear>0?"🐻 bear · ":""}${k.id==="healer"?`✨ heals left: ${p.heals}`:p.used?"✨ special used":"✨ special ready"}</div>
+  <div class="row" style="margin-top:6px;gap:4px">${[1,2,5].map(d=>`<button class="btn g s" data-a="php" data-id="${p.id}" data-d="-${d}">−${d}</button>`).join("")}<button class="btn g s" data-a="php" data-id="${p.id}" data-d="1">+1</button></div></div>`}).join("")}</div>`;
+ h+=`<h3 style="margin-top:16px">What happened</h3><div class="log">${f.log.map(l=>`<div>${esc(l)}</div>`).join("")||"The fight begins!"}</div>`;
+ return h}
+function turnPanel(c,f){const u=f.ui;
+ if(f.over==="win")return`<div class="turn"><h3>🏆 Victory!</h3><p>The monsters are beaten. Knocked-out heroes wake up with 1 health. Each hero may search the room: roll a d6 for gold coins.</p><button class="btn" data-a="next">Next room ▶</button></div>`;
+ if(f.over==="lose")return`<div class="turn"><h3>😵 Oh no!</h3><p>Everyone is knocked out. DM, you decide: the heroes wake up later, a friendly character rescues them, or try again.</p><div class="row"><button class="btn" data-a="fretry">🔁 Try again (half health)</button><button class="btn g" data-a="frescue">🙌 Rescued! Carry on</button></div></div>`;
+ const head=`<p class="stat" style="margin:0">Round ${f.round}</p>`;
+ if(c.k==="m"){const m=c.m;
+  if(u.step==="skip")return`<div class="turn">${head}<h3>${m.icon} ${esc(m.name)}'s turn</h3><p>${esc(m.name)} is stuck and skips this turn!</p><button class="btn" data-a="fnext">Next turn ▶</button></div>`;
+  if(u.step==="done")return`<div class="turn">${head}<h3>${m.icon} ${esc(m.name)}'s turn</h3><p class="big" style="font-size:20px">${esc(u.res)}</p><button class="btn" data-a="fnext">Next turn ▶</button></div>`;
+  const st=S.party.filter(p=>p.hp>0);
+  return`<div class="turn">${head}<h3>${m.icon} ${esc(m.name)}'s turn</h3><p style="margin:4px 0"><i>"${esc(m.fl)}"</i></p><p>Who does it attack? (The app picked one. DM can change it.)</p><div class="who">${st.map(p=>`<button class="btn g s ${u.target===p.id?"on":""}" data-a="ftarget" data-id="${p.id}">${cls(p.cls).icon} ${esc(p.name)}</button>`).join("")}</div><button class="btn r" data-a="mact" style="font-size:20px">🎲 ${esc(m.name)} attacks!</button></div>`}
+if(!c.p)return`<div class="turn"><p>This hero has left the party.</p><button class="btn" data-a="fnext">Next turn ▶</button></div>`;
+ const p=c.p,k=cls(p.cls),al=f.ms.map((m,i)=>({m,i})).filter(x=>x.m.hp>0);
+ const top=`<div class="turn">${head}<h3>${k.icon} ${esc(p.name)}'s turn</h3><p class="stat" style="margin-top:0">${race(p.race).name} ${k.name} · ${p.bear>0?"🐻 Bear claws 1d10":k.weapon+" "+k.die}${k.range?" (range)":""}</p>`;
+ if(u.step==="ko")return top+`<p>${esc(p.name)} is knocked out! A friend can help them up on their turn.</p><button class="btn" data-a="fnext">Next turn ▶</button></div>`;
+ if(u.step==="skip")return top+`<p>${esc(p.name)} is stuck and skips this turn!</p><button class="btn" data-a="fnext">Next turn ▶</button></div>`;
+ if(u.step==="done")return top+`<p style="font-size:20px">${esc(u.res)}</p><button class="btn" data-a="fnext">Next turn ▶</button></div>`;
+ if(u.step==="target")return top+`<p><b>Attack who?</b></p><div class="who">${al.map(x=>`<button class="btn g" data-a="atgt" data-i="${x.i}">${x.m.icon} ${esc(x.m.name)}</button>`).join("")}</div><button class="btn g s" data-a="fback">◀ Back</button></div>`;
+ if(u.step==="hit"){const m=f.ms[u.m];return top+`<p style="font-size:20px">Roll a d20 and add ${atkB(p)}. Need <b>${m.def}</b> or more to hit ${esc(m.name)}.</p><div class="row"><button class="btn k" data-a="ahit" data-p="1">✅ Hit</button><button class="btn r" data-a="ahit" data-p="0">❌ Miss</button><button class="btn g" data-a="aroll">🎲 Roll for me</button><button class="btn g s" data-a="fback">◀ Back</button></div></div>`}
+ if(u.step==="dmg"){const m=f.ms[u.m],die=p.bear>0?"1d10":k.die,mx=dieMax(die);return top+`<p>${u.note?esc(u.note)+" ":""}<b>Roll ${die} for damage.</b> What did you get?</p><div class="nums">${Array.from({length:mx},(_,i)=>`<button class="btn g" data-a="admg" data-d="${i+1}">${i+1}</button>`).join("")}<button class="btn" data-a="admg" data-d="roll">🎲 Roll for me</button></div>${p.hidden||m.mark?`<p class="stat">+1d6 extra will be added (${p.hidden?"hidden":""}${p.hidden&&m.mark?" and ":""}${m.mark?"weak spot":""}).</p>`:""}</div>`}
+ if(u.step==="spec"){const sp=k.id;let pick="";
+  if(sp==="fighter"||sp==="scholar")pick=`<p><b>Which monster?</b></p><div class="who">${al.map(x=>`<button class="btn g" data-a="spec" data-arg="${x.i}">${x.m.icon} ${esc(x.m.name)}</button>`).join("")}</div>`;
+  else if(sp==="healer")pick=`<p><b>Heal who?</b></p><div class="who">${S.party.map(q=>`<button class="btn g" data-a="spec" data-arg="${q.id}">${cls(q.cls).icon} ${esc(q.name)} (${q.hp}/${maxHp(q)})</button>`).join("")}</div>`;
+  else if(sp==="bard")pick=`<p><b>Song for...</b></p><div class="who"><button class="btn g" data-a="spec" data-arg="ally">🎵 A friend rerolls</button>${al.map(x=>`<button class="btn g" data-a="spec" data-arg="${x.i}">😴 ${x.m.icon} ${esc(x.m.name)} skips a turn</button>`).join("")}</div>`;
+  else pick=`<button class="btn" data-a="spec" data-arg="">✨ Do it!</button>`;
+  return top+`<p><b>${k.special}:</b> ${k.spec}</p>${pick}<button class="btn g s" data-a="fback" style="margin-top:8px">◀ Back</button></div>`}
+ if(u.step==="help"){const ko=S.party.filter(q=>q.hp<=0);return top+`<p><b>Help who up?</b></p><div class="who">${ko.map(q=>`<button class="btn g" data-a="helpup" data-id="${q.id}">${esc(q.name)}</button>`).join("")}</div><button class="btn g s" data-a="fback">◀ Back</button></div>`}
+ if(u.step==="item"){const g=S.game;return top+`<p><b>Use which item?</b></p><div class="who">${g.loot.map((l,i)=>`<button class="btn g" data-a="useitem" data-i="${i}">🎒 ${esc(l)}</button>`).join("")||`<span>The bag is empty.</span>`}</div><button class="btn g s" data-a="fback">◀ Back</button></div>`}
+ if(u.step==="else")return top+`<p>Tell the DM your idea. DM: could it work? If it's silly, the dungeon says NO. Otherwise, roll a d20. Need ${target({n:12})}+.</p><div class="row"><button class="btn k" data-a="felse" data-p="1">✅ It worked</button><button class="btn r" data-a="felse" data-p="0">❌ It didn't</button><button class="btn g s" data-a="fback">◀ Back</button></div></div>`;
+ const canSpec=k.id==="healer"?p.heals>0:!p.used;
+ return top+`<div class="row"><button class="btn r" data-a="fattack" style="font-size:20px">⚔️ Attack</button><button class="btn" data-a="fspec" ${canSpec?"":"disabled"}>✨ ${k.special}</button>${S.party.some(q=>q.hp<=0)?`<button class="btn g" data-a="fhelp">🙌 Help a friend up</button>`:""}${S.game.loot.length?`<button class="btn g" data-a="fitem">🎒 Use an item</button>`:""}<button class="btn g" data-a="fels">🤔 Something else</button><button class="btn g s" data-a="fnext">Skip turn</button></div></div>`}
+
+// ---------- print ----------
+function sheet(p,c){const r=p?race(p.race):null,mx=p?maxHp(p):c.hp;return`<div class="sheet"><div class="sh"><span class="e">${c.icon}</span><div style="flex:1"><h3>${p?esc(p.name):"Name: ______________________"}</h3><div>${r?r.name:"Race: _____________"} <b>${c.name}</b></div></div><div style="text-align:right"><b>Guard ${c.guard}</b><br>${c.weapon} ${c.die}${c.range?" (range)":""}</div></div>
+ <h4>❤️ Health ${p?mx:`${c.hp} + race`}</h4><div class="boxes">${Array.from({length:p?mx:c.hp+4},()=>"<span></span>").join("")}</div>${p?"":`<div style="font-size:12px">Cross out boxes you don't have (race health), then tick a box each time you're hurt.</div>`}
+ <div class="two"><div><h4>✨ Special: ${c.special}</h4>${c.spec}<br><i>${c.id==="healer"?"Twice per adventure.":"Once per fight."}</i></div><div><h4>👍 Good at</h4>${TYPES[c.good]}: <b>+2</b> on these rolls.</div></div>
+ ${p?`<h4>🧬 ${r.name} perk</h4>${r.perk}`:`<h4>🧬 Pick a race</h4><table>${RACES.map(x=>`<tr><td><b>${x.name}</b></td><td>${x.hp>0?"+":""}${x.hp}</td><td>${x.perk}</td></tr>`).join("")}</table>`}
+ <div class="two"><div><h4>🎒 Items</h4>${c.items.map(i=>`<div>☐ ${i}</div>`).join("")}<div class="ln"></div><div class="ln"></div></div><div><h4>🎮 How to play a ${c.name}</h4>${c.tips.map(t=>`<div>• ${t}</div>`).join("")}</div></div>
+ <div class="two"><div><h4>🎭 My voice</h4><div class="ln"></div></div><div><h4>💬 My catchphrase</h4><div class="ln"></div></div></div></div>`}
+function booklet(){const g=S.game;if(!g)return"<p>Make an adventure first.</p>";const set=setOf(g.set);
+ return`<div class="bk sheet"><h3>${set.icon} ${set.name} · Code ${esc(g.code)} · ${LENS[g.len].n} · ${DIFFS[g.diff].n}</h3>${g.scenes.map((s,i)=>{let h=`<h2>${i+1}. ${esc(s.title)} (${TNAME[s.type]})</h2><p><b>Read aloud:</b> ${esc(s.read)}</p>`;if(s.twist)h+=`<p><b>Twist:</b> ${esc(s.twist)}</p>`;
+  if(s.riddle)h+=`<p><b>Door question:</b> ${esc(s.riddle[0])} <b>Answer:</b> ${esc(s.riddle[1])}</p>`;
+  if(s.q)h+=`<p><b>Puzzle:</b> ${esc(s.q)} <b>Hint:</b> ${esc(s.h)} <b>Answer:</b> ${esc(s.a)}</p>`;
+  if(s.npc)h+=`<p><b>${esc(s.npc.n)}</b> · Voice: ${esc(s.npc.voice)} · Wants: ${esc(s.npc.want)}</p><ul>${s.npc.qa.map(x=>`<li><b>${esc(x[0])}</b> ${esc(x[1])}</li>`).join("")}</ul><p><b>If helped:</b> ${esc(s.npc.reward)}</p>`;
+  const chs=s.choices||(s.npc?npcChoices(s.npc):s.q?puzChoices(s):null);if(chs)h+=`<ul>${chs.map(c=>`<li><b>${esc(c.l)}</b> (${TYPES[c.t].slice(3)}, need ${target(c)}) ✅ ${esc(c.p)} ❌ ${esc(c.f)}</li>`).join("")}</ul>`;
+  if(s.pool)h+=`<p><b>Monsters:</b> ${s.pool.map(id=>{const m=MON[id];return`${m.name} (HP ${m.hp}, Defence ${m.def}, +${m.atk}, ${m.dmg}${m.sp?", "+m.sp.n+": "+m.sp.t:""})`}).join("; ")}</p>`;
+  if(s.boss){const b=s.boss;h+=`<p><b>Boss:</b> ${b.n} (HP ${b.hp} + 4 per hero, Defence ${b.def}, +${b.atk}, ${b.dmg}). ${b.sp.n}: ${b.sp.t}. <b>At half health:</b> ${esc(b.half)} <b>Weak spot:</b> ${esc(b.weak)} ${esc(b.weakFx)}</p>`}
+  if(s.treasure)h+=`<p><b>Treasure:</b> ${s.treasure.map(esc).join(", ")}</p>`;return h}).join("")}</div>`}
+function rulesSheet(){return`<div class="sheet"><h3>📜 Dungeon Club Rules</h3><ol style="font-size:17px;line-height:1.6">${["On your turn, say what your hero does.","The DM tells you what to roll. Usually a d20.","Roll the number or higher and it works!","+2 if it's what your class is good at.","Attack: d20 + 3. Beat the monster's Defence. Then roll damage.","Monsters hit you if they beat your Guard.","Specials: once per fight (Healers: twice per adventure).","0 health = knocked out, not dead. A friend can help you up.","Be kind. Everyone gets a go. No arguing with the dice!"].map(x=>`<li>${x}</li>`).join("")}</ol></div>`}
+function vPrint(){return`<h2 class="sec">Print packs</h2>
+<div class="row"><button class="btn g ${S.ui.pr==="party"?"on":""}" data-a="pr" data-k="party">🧙 Party hero sheets</button><button class="btn g ${S.ui.pr==="blank"?"on":""}" data-a="pr" data-k="blank">📄 Blank sheets (every class)</button><button class="btn g ${S.ui.pr==="book"?"on":""}" data-a="pr" data-k="book">📖 DM booklet</button><button class="btn g ${S.ui.pr==="rules"?"on":""}" data-a="pr" data-k="rules">📜 Rules poster</button></div>
+<p class="mut">Pick a pack, check the preview, then press Print. If nothing happens, you're viewing this inside a preview that blocks printing: open the downloaded HTML file in Safari, Chrome or Edge and print from there.</p>
+${S.printHtml?`<div class="row" style="margin:10px 0"><button class="btn" data-a="doprint">🖨️ Print</button></div><div class="pv">${S.printHtml}</div>`:""}`}
+function buildPrint(k){S.ui.pr=k;S.printHtml=k==="party"?(S.party.length?S.party.map((p,i)=>sheet(p,cls(p.cls))+(i%2?'<div class="pb"></div>':"")).join(""):"<p>No heroes in the party yet.</p>"):k==="blank"?CLASSES.map(c=>sheet(null,c)+'<div class="pb"></div>').join(""):k==="book"?booklet():rulesSheet();$("#print").innerHTML=S.printHtml}
+
+// ---------- dice ----------
+function dice(res){const b=$("#modal .box");b.innerHTML=`<h3>🎲 Dice</h3><div class="dres">${res?res.t:"?"}</div><div class="mut">${res?esc(res.l):"Tap a dice to roll"}</div><div class="row" style="justify-content:center;margin:14px 0">${["d4","d6","d8","d10","d12","d20"].map(d=>`<button class="btn ${d==="d20"?"":"g"}" data-a="droll" data-d="${d}">${d}</button>`).join("")}</div><div class="mut" style="font-size:14px">${S.dice.slice(0,6).map(esc).join(" · ")}</div><button class="btn g" data-a="dclose" style="margin-top:12px">Close</button>`;$("#modal").classList.add("on")}
+
+function homeWarn(){const f=S.game.fight,mid=f&&!f.over;$("#modal .box").innerHTML=`<div style="font-size:60px">🏠</div><h3>Leave the adventure?</h3><p>${mid?"<b>A fight is happening!</b> ":""}Your adventure is saved. You can carry on from the home page with <b>Continue</b>.</p><div class="row" style="justify-content:center;margin-top:14px"><button class="btn k" data-a="dclose" style="font-size:20px">◀ Stay here</button><button class="btn r" data-a="go" data-v="home" data-ok="1">🏠 Go home</button></div>`;$("#modal").classList.add("on")}
+// ---------- actions ----------
+function act(a,d,el){const g=S.game,f=g&&g.fight;
+ switch(a){
+ case"mode":setMode(d.m);S.view=d.v||"party";render();scrollTo(0,0);break;
+ case"go":if(d.v==="home"&&S.view==="play"&&S.game&&!d.ok){homeWarn();break}$("#modal").classList.remove("on");S.view=d.v;S.check=null;render();scrollTo(0,0);break;
+ case"ui":S.ui[d.k]=d.val;render();break;
+ case"make":newGame(makeCode(S.ui.set),S.ui.len,S.ui.diff);break;
+ case"loadcode":{const v=($("#codeIn").value||"").trim().toUpperCase().replace(/\s+/g,"-");if(!/^[A-Z]+-\d{4}$/.test(v)||!SETTINGS.some(s=>v.startsWith(s.code+"-"))){$("#codeErr").textContent="That code doesn't look right. It should look like CRYPT-4821 (places: "+SETTINGS.map(s=>s.code).join(", ")+").";return}newGame(v,S.ui.len,S.ui.diff);break}
+ case"padd":{const n=$("#nName").value.trim()||rnd(NAMES);S.party.push(mkPlayer(n,$("#nCls").value,$("#nRace").value));save();render();break}
+ case"prand":S.party.push(mkPlayer(rnd(NAMES),rnd(CLASSES).id,rnd(RACES).id));save();render();break;
+ case"pdel":S.party=S.party.filter(p=>p.id!==d.id);save();render();break;
+ case"pup":{const i=S.party.findIndex(p=>p.id===d.id);if(i>0){[S.party[i-1],S.party[i]]=[S.party[i],S.party[i-1]]}save();render();break}
+ case"php":{const p=P(d.id);p.hp=Math.max(0,Math.min(maxHp(p)+(p.bear>0?6:0),p.hp+ +d.d));if(f&&!f.over)checkEnd();save();render();break}
+ case"pheal":S.party.forEach(p=>p.hp=maxHp(p));save();render();break;
+ case"pspot":S.party.forEach(p=>p.spot=0);save();render();break;
+ case"lootdel":g.loot.splice(+d.i,1);save();render();break;
+ case"prev":if(g.idx>0){g.idx--;g.fight=null;S.check=null;save();render();scrollTo(0,0)}break;
+ case"next":if(g.idx<g.scenes.length-1){g.idx++;g.fight=null;S.check=null;save();render();scrollTo(0,0)}break;
+ case"rev":g.rev[d.key]=!g.rev[d.key];save();render();break;
+ case"pick":{const [si,ci]=d.key.split("-");const s=g.scenes[+si];const list=s.choices||(s.npc?npcChoices(s.npc):puzChoices(s));const q=quiet();S.check={key:d.key,ch:list[+ci],who:q&&q.hp>0?q.id:null};render();break}
+ case"xelse":{const q=quiet();S.check={key:g.idx+"-x"+Date.now(),pick:true,who:q&&q.hp>0?q.id:null,ch:null};render();break}
+ case"xtype":S.check.pick=false;S.check.ch=C("Something else",d.t,12,"It works! DM: describe what happens.","It doesn't work. DM: describe what goes wrong (no damage).");render();break;
+ case"cwho":S.check.who=d.id;render();break;
+ case"cancel":S.check=null;render();break;
+ case"cres":resolve(d.p==="1");break;
+ case"croll":{const p=P(S.check.who),b=bonus(p,S.check.ch),r=d20(),t=target(S.check.ch,p);resolve(r+b>=t,`Rolled ${r}${b?" + 2":""} = ${r+b} (needed ${t}).`);break}
+ case"solve":g.res[g.idx+"-solve"]={pass:d.p==="1"};if(d.p==="1"){const q=quiet();if(q)q.spot++}save();render();break;
+ case"zap":{const p=P(d.id);hurt(p,1);delete g.res[g.idx+"-solve"];save();render();break}
+ case"givet":{const s=g.scenes[g.idx];(S.party.length?S.party.map((p,i)=>s.treasure[i%s.treasure.length]):s.treasure.slice(0,4)).forEach(t=>g.loot.push(t));g.given=true;save();render();break}
+ case"fstart":startFight();break;
+ case"fnext":nextTurn();break;
+ case"fban":f.banner=null;save();render();break;
+ case"ftarget":f.ui.target=d.id;render();break;
+ case"mact":monsterAct();break;
+ case"fattack":f.ui={step:"target"};render();break;
+ case"fback":f.ui={};render();break;
+ case"atgt":{const p=cur().p;f.ui={step:p.hidden?"dmg":"hit",m:+d.i,note:p.hidden?"Sneak attack! Auto-hit.":""};render();break}
+ case"ahit":if(d.p==="1"){f.ui.step="dmg";render()}else{const t=`${cur().p.name} misses ${f.ms[f.ui.m].name}!`;log(t);f.ui={step:"done",res:t};save();render()}break;
+ case"aroll":{const r=d20(),b=atkB(cur().p),m=f.ms[f.ui.m],hit=r===20||(r!==1&&r+b>=m.def);if(hit){f.ui.step="dmg";f.ui.note=`Rolled ${r}+${b}=${r+b}. HIT!`;render()}else{const t=`${cur().p.name} rolled ${r}+${b}=${r+b} (needed ${m.def}). Missed ${m.name}!`;log(t);f.ui={step:"done",res:t};save();render()}break}
+ case"admg":{const p=cur().p,k=cls(p.cls),m=f.ms[f.ui.m],die=p.bear>0?"1d10":k.die;let dmg=d.d==="roll"?roll(die).t:+d.d,extra="";
+  if(p.hidden){const x=roll("1d6").t;dmg+=x;extra+=` (+${x} sneak attack)`;p.hidden=false}
+  if(m.mark){const x=roll("1d6").t;dmg+=x;extra+=` (+${x} weak spot)`;m.mark=false}
+  const t=`${k.icon} ${p.name} hits ${m.name} for ${dmg} damage!${extra}`;log(t);hurtM(m,dmg);f.ui={step:"done",res:t+(m.hp<=0?` ${m.name} is defeated!`:"")};save();render();break}
+ case"fspec":f.ui={step:"spec"};render();break;
+ case"spec":special(cur().p,d.arg===""||d.arg==="ally"||/^p/.test(d.arg)?d.arg:+d.arg);break;
+ case"fhelp":f.ui={step:"help"};render();break;
+ case"helpup":{const q=P(d.id);q.hp=1;const t=`🙌 ${cur().p.name} helps ${q.name} back up with 1 health!`;log(t);f.ui={step:"done",res:t};save();render();break}
+ case"fitem":f.ui={step:"item"};render();break;
+ case"useitem":{const it=g.loot.splice(+d.i,1)[0],p=cur().p;let t=`🎒 ${p.name} uses ${it}.`;if(/Potion of Healing/i.test(it)){const h=roll("1d8").t;healP(p,h);t+=` Heals ${h}!`}else t+=" DM: decide what happens!";log(t);f.ui={step:"done",res:t};save();render();break}
+ case"fels":f.ui={step:"else"};render();break;
+ case"felse":{const t=`🤔 ${cur().p.name} tries something clever... ${d.p==="1"?"and it works!":"but it doesn't work."}`;log(t);f.ui={step:"done",res:t};save();render();break}
+ case"weak":f.ms[+d.i].skip=true;log(`🎯 The heroes use ${f.ms[+d.i].name}'s weak spot! It skips its next turn.`);save();render();break;
+ case"mhp":{const m=f.ms[+d.i];if(+d.d<0)hurtM(m,-d.d);else m.hp=Math.min(m.max,m.hp+ +d.d);save();render();break}
+ case"fretry":S.party.forEach(p=>p.hp=Math.ceil(maxHp(p)/2));g.fight=null;startFight();break;
+ case"frescue":S.party.forEach(p=>p.hp=Math.max(1,p.hp));f.over="win";save();render();break;
+ case"pr":buildPrint(d.k);render();break;
+ case"doprint":try{$("#print").innerHTML=S.printHtml;window.print()}catch(e){}break;
+ case"dice":dice();break;
+ case"droll":{const r=roll("1"+d.d).t;S.dice.unshift(`${d.d}: ${r}`);dice({t:r,l:d.d});break}
+ case"dclose":$("#modal").classList.remove("on");break;
+ default:soloAct(a,d);
+ }}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b||b.tagName==="INPUT"||b.tagName==="SELECT")return;if(b.disabled)return;act(b.dataset.a,b.dataset,b)});
+document.addEventListener("change",e=>{const t=e.target,p=t.dataset&&t.dataset.id&&P(t.dataset.id);if(!p)return;
+ if(t.dataset.a==="pname")p.name=t.value.trim()||p.name;
+ if(t.dataset.a==="pcls"||t.dataset.a==="prace"){if(t.dataset.a==="pcls")p.cls=t.value;else p.race=t.value;p.hp=maxHp(p)}
+ save();render()});
+document.addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="codeIn")act("loadcode",{});if(e.key==="Enter"&&e.target.id==="nName")act("padd",{});if(e.key==="Escape")$("#modal").classList.remove("on")});
+$("#modal").addEventListener("click",e=>{if(e.target.id==="modal")$("#modal").classList.remove("on")});
+
+
+// ===== SOLO QUEST (the computer is the DM) =====
+const PZO={"The Bell Door":["Small, middle, big","Big, middle, small","Middle, small, big"],"The Skull Code":["25","20","32"],"The Three Coffins":["The second coffin","The first coffin","The third coffin"],
+"The Spice Lock":["Sugar","Salt","Pepper"],"The Plate Code":["17","18","13"],"The Fussy Cupboard":["Carrots","Cheese","Neither of them"],
+"The Star Door":["9","8","11"],"The Colour Lock":["Blue and yellow","Red and blue","Red and yellow"],"The Stone Face":["Wrong","Dictionary","Spelling"],
+"The Minecart Tracks":["Right","Left","Middle"],"The Frozen Number Door":["32","24","20"],"The Ice Wall":["A hole","A snowball","A shadow"],
+"The Anchor Chest":["15","14","18"],"The Lighthouse Lamps":["Red, white, green","Green, white, red","Red, green, white"],"The Talking Door":["Your legs","A boat","A bottle"]};
+const standing=()=>S.party.filter(p=>p.hp>0);
+const sRng=k=>mul(seedOf(S.game.code+"|"+k));
+function riddleOpts(s,i){const r=sRng("r"+i);const w=shuf(RIDDLES.filter(x=>x[1]!==s.riddle[1]),r).slice(0,2).map(x=>x[1]);return shuf([s.riddle[1],...w],r)}
+function puzOpts(s,i){const o=PZO[s.title];return o?shuf(o,sRng("p"+i)):null}
+function soloTwist(t){if(!t)return null;if(/Coins on the floor/.test(t))return"Coins on the floor! Your heroes scoop up a handful of gold.";if(/friendly breeze/.test(t))return"A friendly breeze blows through. Everyone heals 2 health.";
+ if(/DM|Players must|real minutes|must explain|Whoever eats|Each player/.test(t))return null;return t}
+function enterScene(){const g=S.game,s=g.scenes[g.idx];g.tw=g.tw||{};if(g.tw[g.idx])return;g.tw[g.idx]=1;const t=s.twist||"";
+ if(/friendly breeze/.test(t))S.party.forEach(p=>healP(p,2));if(/Coins on the floor/.test(t))g.loot.push("Handful of gold coins")}
+function canGo(s,g){const i=g.idx,r=g.res;
+ if(s.type==="hook")return true;
+ if(s.type==="explore")return!!(r[i+"-riddle"]&&r[i+"-riddle"].pass)&&s.choices.some((c,ci)=>r[i+"-"+ci]);
+ if(s.type==="talk")return[0,1,2,3].some(ci=>r[i+"-"+ci]);
+ if(s.type==="puzzle")return!!((r[i+"-solve"]&&r[i+"-solve"].pass)||(r[i+"-0"]&&r[i+"-0"].pass));
+ if(s.type==="fight"||s.type==="boss")return!!(g.fight&&g.fight.over==="win");return false}
+const WHY={explore:"Answer the door's question, then try at least one thing.",talk:"Choose how to deal with them.",puzzle:"Solve the puzzle, or force your way through.",fight:"Win the fight!",boss:"Defeat the boss!"};
+const sList=s=>s.choices||(s.npc?npcChoices(s.npc):puzChoices(s));
+
+function partyBar(){const f=S.game.fight,c=f&&!f.over?cur():null;return`<div class="pbar">${S.party.map(p=>{const k=cls(p.cls);return`<div class="por ${p.hp<=0?"ko":""} ${c&&c.k==="p"&&c.p===p?"cur":""}"><div class="pe">${p.bear>0?"🐻":k.icon}</div><div class="pn"><b>${esc(p.name)}</b><span>Lv ${p.lvl||1} ${race(p.race).name} ${k.name}</span></div><div class="ph"><b>❤️ ${p.hp}/${maxHp(p)}</b>${hpBar(p.hp,maxHp(p))}<span>${p.hp<=0?"😵 knocked out ":""}${p.skip?"😵 stuck ":""}${p.hidden?"🗡️ hidden ":""}${p.pet?"🐾 ":""}${p.grow?"💪 grown ":""}</span></div></div>`}).join("")}</div>`}
+function vSolo(){const g=S.game;if(!S.party.length)return`<div class="banner">You need heroes first! <button class="btn" data-a="go" data-v="party">Make your party</button></div>`;
+ const s=g.scenes[g.idx],set=setOf(g.set),tw=soloTwist(s.twist);
+ let h=partyBar()+`<div class="art"><div class="big">${s.icon}</div><div><span class="chip">⚔️ Solo quest</span><span class="chip">Room ${g.idx+1} of ${g.scenes.length}</span><span class="chip">${DIFFS[g.diff].n}</span><h2>${esc(s.title)}</h2><div class="mut">${set.name}</div></div></div>${progress(g)}
+ <div class="read"><span class="lab">🎙️ The Dungeon Master says...</span>${esc(s.read)}</div>`;
+ if(tw)h+=`<div class="twist">🌀 <b>Twist!</b> ${esc(tw)}</div>`;
+ h+=({hook:sHook,explore:sExplore,talk:sTalk,puzzle:sPuzzle,fight:sFight,boss:sFight,end:sEnd})[s.type](s,g);
+ if(s.type!=="end"){const ok=canGo(s,g);h+=`<div class="row" style="justify-content:flex-end;margin:24px 0">${ok?"":`<span class="mut">${WHY[s.type]||""}</span>`}<button class="btn" data-a="snext" ${ok?"":"disabled"} style="font-size:20px">Continue ▶</button></div>`}
+ return h}
+function sHook(s,g){return`<div class="card"><h3>Your party</h3><p style="margin:0">You control every hero. When something needs doing, choose which hero tries it. Each class is good at something (+2), so pick wisely! The computer rolls the dice.</p></div>`}
+function sResult(r){return r&&r.text?`<div class="res ${r.pass?"p":"f"}">${r.roll?`<div class="droll">🎲 ${esc(r.roll)}</div>`:""}<b>${r.pass?"✅":"❌"}</b> ${esc(r.text)}${(r.notes||[]).map(n=>`<br><small>${esc(n)}</small>`).join("")}</div>`:""}
+function sChoice(key,ch,locked){const g=S.game,r=g.res[key],open=S.ui.spick===key;
+ return`<div class="choice"><div class="top"><button class="btn ${r||locked?"g":""}" data-a="spick" data-key="${key}" ${r||locked?"disabled":""}>${esc(ch.l)}</button><span class="need">${TYPES[ch.t]} · need ${target(ch)}+</span></div>
+ ${open&&!r?`<div class="check"><p style="margin-top:0"><b>Which hero tries?</b></p><div class="who">${standing().map(p=>{const b=bonus(p,ch);return`<button class="btn ${b?"k":"g"}" data-a="sdo" data-key="${key}" data-id="${p.id}">${cls(p.cls).icon} ${esc(p.name)}${b?" (+2)":""}</button>`}).join("")}</div><button class="btn g s" data-a="scancel">Cancel</button></div>`:""}${sResult(r)}</div>`}
+function sDo(key,id){const g=S.game,[si,ci]=key.split("-"),s=g.scenes[+si],ch=sList(s)[+ci],p=P(id),b=bonus(p,ch),t=target(ch,p),r=d20(),pass=r+b>=t;
+ const notes=applyFx(pass?ch.pf:ch.ff,p);
+ g.res[key]={pass,who:p.name,text:pass?ch.p:ch.f,roll:`${p.name} rolled ${r}${b?" + 2":""} = ${r+b} (needed ${t})`,notes};
+ S.ui.spick=null;if(standing().length===0)g.res[key].notes.push("Everyone is knocked out! They wake up groggy with 1 health.");S.party.forEach(q=>{if(q.hp<=0&&standing().length===0)q.hp=1});save();render()}
+function zapText(){const st=standing();if(!st.length)return"";const p=rnd(st);const x=hurt(p,1);return`ZAP! A spark jumps out and hits ${p.name} (−1 health).${x}`}
+function sQuiz(key,q,opts,correct,i,okText){const g=S.game,r=g.res[key]||{tried:[]};
+ return`<div class="q"><div class="qq">${esc(q)}</div><div class="who">${opts.map(o=>{const tried=(r.tried||[]).includes(o),right=r.pass&&o===correct;return`<button class="btn ${right?"k":tried?"r":"g"}" data-a="squiz" data-key="${key}" data-o="${esc(o)}" ${r.pass||tried?"disabled":""}>${right?"✅ ":tried?"❌ ":""}${esc(o)}</button>`}).join("")}</div>
+ ${r.pass?`<div class="res p">✅ ${esc(okText)}</div>`:r.msg?`<div class="res f">❌ ${esc(r.msg)} Try again!</div>`:""}</div>`}
+function sExplore(s,g){const i=g.idx,ok=g.res[i+"-riddle"]&&g.res[i+"-riddle"].pass;
+ return`<h3 style="margin-top:16px">❓ A voice blocks the doorway and asks...</h3>${sQuiz(i+"-riddle",s.riddle[0],riddleOpts(s,i),s.riddle[1],i,"Correct! The voice chuckles, and the way opens.")}
+ ${ok?`<h3 style="margin-top:18px">What does your party do?</h3>${s.choices.map((ch,ci)=>sChoice(i+"-"+ci,ch)).join("")}`:""}`}
+function sTalk(s,g){const n=s.npc,i=g.idx,b=bossOf(g),qa=[...n.qa];if(b)qa.push(["Do you know anything about "+b.n+"?","Shh... I heard something once. "+b.weak+" "+b.weakFx]);
+ const done=[0,1,2,3].some(ci=>g.res[i+"-"+ci]&&g.res[i+"-"+ci].pass);
+ return`<div class="card npc"><div class="face">${n.i}</div><div><h3>${esc(n.n)}</h3><p style="margin:0">${esc(n.look)}</p><p style="margin:6px 0 0" class="mut">${esc(n.want)}</p></div></div>
+ <h3 style="margin-top:18px">Ask a question</h3>${qa.map((x,qi)=>{const on=g.rev[i+"-q"+qi];return`<div class="qa"><button class="btn g s" data-a="sask" data-key="${i}-q${qi}" data-b="${qi===n.qa.length?1:0}">❔ ${esc(x[0])}</button>${on?`<div class="bub">${n.i} ${esc(x[1])}</div>`:""}</div>`}).join("")}
+ <h3 style="margin-top:18px">What does your party do?</h3>${npcChoices(n).map((ch,ci)=>sChoice(i+"-"+ci,ch,done&&!g.res[i+"-"+ci])).join("")}`}
+function sPuzzle(s,g){const i=g.idx,opts=puzOpts(s,i);return`<h3 style="margin-top:16px">🧩 Solve the puzzle</h3>${opts?sQuiz(i+"-solve",s.q,opts,PZO[s.title][0],i,"Click... clunk... the way opens! Well solved."):""}
+ <h3 style="margin-top:18px">Or try something else...</h3>${puzChoices(s).map((ch,ci)=>sChoice(i+"-"+ci,ch)).join("")}`}
+function sEnd(s,g){const ps=S.party;return`<div class="card"><h3>🏆 Quest complete!</h3><p style="margin-top:0">Treasure for each hero:</p>${ps.map((p,i)=>`<div>${cls(p.cls).icon} <b>${esc(p.name)}</b>: ${esc(s.treasure[i%s.treasure.length])}</div>`).join("")}
+ ${g.given?`<div class="res p">✅ Treasure added to the bag. Every hero is now <b>level ${ps[0]?ps[0].lvl:1}</b>: +4 health${ps[0]&&ps[0].lvl%2===1?" and +1 to hit":""}! (Monsters get tougher too.)</div>`:`<div class="row" style="margin-top:12px"><button class="btn" data-a="sclaim" style="font-size:20px">🎒 Claim treasure and level up!</button></div>`}</div>
+ <div class="row" style="margin:22px 0"><button class="btn" data-a="go" data-v="new">⚔️ Next quest</button><button class="btn g" data-a="go" data-v="home" data-ok="1">🏠 Home</button></div>`}
+
+// ---- solo fights ----
+function sFight(s,g){const f=g.fight;
+ if(!f){const n=S.party.length,D=DIFFS[g.diff];return(s.type==="boss"?`<div class="card"><h3>${s.boss.i} ${esc(s.boss.n)}</h3><p style="margin:0">${esc(s.boss.fl)} ${g.knowWeak?`<br><b>🎯 You know its weak spot:</b> ${esc(s.boss.weak)}`:`<br><i>Maybe someone you met knew its weakness...</i>`}</p></div>`:`<div class="mons">${s.pool.map(id=>{const m=MON[id];return`<div class="mon"><div class="hd"><span class="e">${m.icon}</span><div><b>${m.name}</b><div class="stat">${esc(m.fl)}</div></div></div></div>`}).join("")}</div>`)+`<div class="row" style="margin-top:16px"><button class="btn r" data-a="fstart" style="font-size:22px">⚔️ Fight!</button></div>`}
+ const c=cur();let h="";
+ if(f.banner)h+=`<div class="banner">⚠️ ${esc(f.banner)} <button class="btn g s" data-a="fban">OK</button></div>`;
+ h+=`<div class="order">${f.order.map((o,i)=>{const x=o.k==="p"?P(o.id):f.ms[o.i];if(!x)return"";return`<span class="${i===f.t?"c":""} ${x.hp<=0?"x":""}">${o.k==="p"?cls(x.cls).icon:x.icon} ${esc(x.name)}</span>`}).join("")}</div>`;
+ h+=sTurn(c,f,s,g);
+ h+=`<h3 style="margin-top:16px">Enemies</h3><div class="mons">${f.ms.map(m=>`<div class="mon ${m.hp<=0?"dead":""} ${c.k==="m"&&c.m===m?"cur":""}"><div class="hd"><span class="e">${m.icon}</span><div style="flex:1"><b>${esc(m.name)}</b><div class="stat">🛡️ Defence ${m.def}${m.skip?" · 😵 stunned":""}${m.mark?" · 🎯 weak spot":""}</div></div></div><div style="margin:6px 0"><b>❤️ ${m.hp}/${m.max}</b>${hpBar(m.hp,m.max)}</div>${m.sp?`<div class="stat">💥 ${m.sp.n}</div>`:""}</div>`).join("")}</div>`;
+ h+=`<h3 style="margin-top:16px">Battle log</h3><div class="log">${f.log.map(l=>`<div>${esc(l)}</div>`).join("")||"The battle begins!"}</div>`;return h}
+const USABLE=/Potion of Healing|Bottle of Thunder|Magic snowball|Grow potion/i;
+function sTurn(c,f,s,g){const u=f.ui,cont=`<button class="btn" data-a="fnext" style="font-size:20px">Continue ▶</button>`;
+ if(f.over==="win")return`<div class="turn"><h3>🏆 Victory!</h3><p>The enemies are beaten! Knocked-out heroes get back up with 1 health.</p></div>`;
+ if(f.over==="lose")return`<div class="turn"><h3>💀 Your party has fallen...</h3><p>But heroes never give up! Try again with half health?</p><div class="row"><button class="btn" data-a="fretry">🔁 Try again</button><button class="btn g" data-a="go" data-v="home" data-ok="1">🏠 Run home</button></div></div>`;
+ if(c.k==="m"){const m=c.m;return`<div class="turn turnm"><h3>${m.icon} ${esc(m.name)}</h3><p style="font-size:20px">${u.step==="skip"?esc(m.name)+" is stunned and can't move!":esc(u.res||"")}</p>${cont}</div>`}
+ const p=c.p;if(!p)return`<div class="turn">${cont}</div>`;const k=cls(p.cls),al=f.ms.map((m,i)=>({m,i})).filter(x=>x.m.hp>0);
+ const top=`<div class="turn"><p class="stat" style="margin:0">Round ${f.round} · your move</p><h3>${k.icon} ${esc(p.name)}'s turn</h3>`;
+ if(u.step==="ko")return top+`<p>${esc(p.name)} is knocked out! Another hero can help them up.</p>${cont}</div>`;
+ if(u.step==="skip")return top+`<p>${esc(p.name)} is stuck and can't act this turn!</p>${cont}</div>`;
+ if(u.step==="done")return top+`<p style="font-size:20px">${esc(u.res)}</p>${cont}</div>`;
+ if(u.step==="spec"){let pick="";
+  if(k.id==="fighter"||k.id==="scholar"||k.id==="bard")pick=al.map(x=>`<button class="btn g" data-a="spec" data-arg="${x.i}">${x.m.icon} ${esc(x.m.name)}</button>`).join("");
+  else if(k.id==="healer")pick=S.party.map(q=>`<button class="btn g" data-a="spec" data-arg="${q.id}">${cls(q.cls).icon} ${esc(q.name)} (${q.hp}/${maxHp(q)})</button>`).join("");
+  else pick=`<button class="btn" data-a="spec" data-arg="">✨ Do it!</button>`;
+  return top+`<p><b>${k.special}:</b> ${k.spec}</p><div class="who">${pick}</div><button class="btn g s" data-a="fback">◀ Back</button></div>`}
+ if(u.step==="help")return top+`<p><b>Help who up?</b></p><div class="who">${S.party.filter(q=>q.hp<=0).map(q=>`<button class="btn g" data-a="helpup" data-id="${q.id}">${esc(q.name)}</button>`).join("")}</div><button class="btn g s" data-a="fback">◀ Back</button></div>`;
+ if(u.step==="item")return top+`<p><b>Use which item?</b></p><div class="who">${g.loot.map((l,i)=>USABLE.test(l)?`<button class="btn g" data-a="sitem" data-i="${i}">🎒 ${esc(l)}</button>`:"").join("")}</div><button class="btn g s" data-a="fback">◀ Back</button></div>`;
+ const canSpec=k.id==="healer"?p.heals>0:!p.used,boss=f.ms.find(m=>m.boss&&m.hp>0);
+ return top+`<p style="margin:4px 0"><b>⚔️ Attack with ${p.bear>0?"bear claws (1d10)":k.weapon+" ("+k.die+")"}:</b></p><div class="who">${al.map(x=>`<button class="btn r" data-a="satk" data-i="${x.i}">${x.m.icon} ${esc(x.m.name)} (${x.m.hp})</button>`).join("")}</div>
+ <div class="row" style="margin-top:8px"><button class="btn" data-a="fspec" ${canSpec?"":"disabled"}>✨ ${k.special}${k.id==="healer"?` (${p.heals} left)`:""}</button>${S.party.some(q=>q.hp<=0)?`<button class="btn g" data-a="fhelp">🙌 Help a friend up</button>`:""}${g.loot.some(l=>USABLE.test(l))?`<button class="btn g" data-a="fitem">🎒 Use an item</button>`:""}${boss&&g.knowWeak&&!f.weakTried?`<button class="btn k" data-a="sweak">🎯 Use the weak spot</button>`:""}</div></div>`}
+function sAtk(i){const f=F(),p=cur().p,k=cls(p.cls),m=f.ms[i],b=atkB(p);let t;
+ const r=d20(),hit=p.hidden||r===20||(r!==1&&r+b>=m.def);
+ t=p.hidden?`${p.name} strikes from the shadows! `:`🎲 ${p.name} rolls ${r} + ${b} = ${r+b} vs Defence ${m.def}. `;
+ if(hit){let dmg=roll(p.bear>0?"1d10":k.die).t,ex="";
+  if(p.hidden){const x=roll("1d6").t;dmg+=x;ex+=` +${x} sneak attack`;p.hidden=false}
+  if(m.mark){const x=roll("1d6").t;dmg+=x;ex+=` +${x} weak spot`;m.mark=false}
+  if(p.grow){dmg*=2;ex+=" ×2 grow potion";p.grow=false}
+  t+=`${r===20?"CRITICAL! ":"HIT! "}${dmg} damage to ${m.name}${ex?" ("+ex.trim()+")":""}.`;log(t);hurtM(m,dmg);if(m.hp<=0)t+=` ${m.name} is defeated!`}
+ else{t+=`Miss! ${m.name} dodges.`;log(t)}
+ f.ui={step:"done",res:t};save();render()}
+function soloAct(a,d){const g=S.game,f=g&&g.fight;
+ switch(a){
+ case"cont":setMode(d.m);S.view=S.game?"play":"new";if(S.mode==="solo"&&S.game)enterScene();render();scrollTo(0,0);break;
+ case"snext":if(g.idx<g.scenes.length-1){g.idx++;g.fight=null;S.ui.spick=null;enterScene();save();render();scrollTo(0,0)}break;
+ case"spick":S.ui.spick=d.key;render();break;
+ case"scancel":S.ui.spick=null;render();break;
+ case"sdo":sDo(d.key,d.id);break;
+ case"squiz":{const [si]=d.key.split("-"),s=g.scenes[+si],correct=d.key.endsWith("riddle")?s.riddle[1]:PZO[s.title][0];const r=g.res[d.key]||{tried:[]};r.tried=r.tried||[];
+  if(d.o===correct){r.pass=true;r.text="";}else{r.tried.push(d.o);r.msg="Wrong! "+zapText()}g.res[d.key]=r;save();render();break}
+ case"sask":g.rev[d.key]=true;if(d.b==="1")g.knowWeak=true;save();render();break;
+ case"satk":sAtk(+d.i);break;
+ case"sweak":{const p=cur().p,m=f.ms.find(x=>x.boss&&x.hp>0),r=d20(),b=atkB(p);f.weakTried=true;let t=`🎯 ${p.name} goes for the weak spot! (${m.weak}) Rolls ${r} + ${b} = ${r+b}, needs 12. `;
+  if(r+b>=12){const x=roll("1d6").t;m.skip=true;t+=`It works! ${m.name} is stunned and takes ${x} damage.`;log(t);hurtM(m,x)}else{t+="It doesn't work this time.";log(t)}f.ui={step:"done",res:t};save();render();break}
+ case"sitem":{const it=g.loot.splice(+d.i,1)[0],p=cur().p,al=f.ms.filter(m=>m.hp>0);let t=`🎒 ${p.name} uses ${it}. `;
+  if(/Potion of Healing/i.test(it)){const h=roll("1d8").t;healP(p,h);t+=`Heals ${h}!`}
+  else if(/Thunder/i.test(it)){const m=rnd(al),x=roll("2d6").t;t+=`BOOM! ${m.name} takes ${x}.`;hurtM(m,x)}
+  else if(/snowball/i.test(it)){const m=rnd(al);m.skip=true;t+=`${m.name} is frozen and loses a turn!`}
+  else if(/Grow/i.test(it)){p.grow=true;t+="Their next hit does double damage!"}
+  log(t);f.ui={step:"done",res:t};save();render();break}
+ case"sclaim":{const s=g.scenes[g.idx];S.party.forEach((p,i)=>{g.loot.push(s.treasure[i%s.treasure.length]);p.lvl=(p.lvl||1)+1;p.bonusHp=(p.bonusHp||0)+4;p.hp=maxHp(p);p.heals=2;p.orc=false});g.given=true;save();render();break}
+ case"squick":{const picks=["fighter","rogue","wizard","healer"];const nm=shuf(NAMES,Math.random);S.party=picks.map((c,i)=>mkPlayer(nm[i],c,rnd(RACES).id));save();render();break}
+ }}
+
+load();if(S.game)S.view="home";render();
+}
+</script>
+</body>
+</html>
