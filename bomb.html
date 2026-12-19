@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Short Fuse: the bomb</title>
 <meta name="claude:search" content="Short Fuse is a two-player talk-it-through bomb defusal party game for iPad. One player spins a 3D bomb with puzzle modules on every side and describes what they see while a partner reads the rules from a separate field manual. Cables, switches, keypad codes, lamp grids, a compass dial and fuses must be solved before the countdown runs out.">
-<meta name="short-fuse-manual" content="https://claude.ai/artifact/ECZfk6d1QZBJhF8hxiDkPs">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
 <style>
@@ -41,6 +40,11 @@ h2{font:700 40px/1.05 'Chakra Petch',system-ui;margin:0 0 8px}
 a{color:var(--hz)}
 #endMsg{font-size:18px;margin:0 0 18px}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity 1.2s}
+#man{z-index:20}.mantext{width:min(760px,100%);font-size:17px;line-height:1.55;-webkit-user-select:text;user-select:text}
+.mantext h3{font:700 22px 'Chakra Petch',system-ui;color:var(--hz);margin:22px 0 6px}
+.mantext ul,.mantext ol{padding-left:22px;margin:6px 0}.mantext li{margin:4px 0}.mantext p{margin:6px 0}
+.manbar{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:-28px;background:#1c201d;padding:8px 0;margin-top:-8px}.manbar b{font:700 24px 'Chakra Petch',system-ui;color:var(--hz)}
+.manlamps{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}.manlamps div{background:#2a302a;border-radius:10px;padding:8px 12px}.manlamps pre{margin:4px 0 0;font:22px/1.1 ui-monospace,Menlo,monospace;letter-spacing:4px}
 @media(max-width:520px){h1{font-size:38px}.diffs{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){#flash{transition:none}}
 </style>
@@ -50,6 +54,78 @@ a{color:var(--hz)}
 <div id="tape"></div>
 <div id="hud"><span class="t">Short Fuse</span><span id="hint">Drag to turn the bomb. Tap a module to zoom in.</span><button id="back">Back</button></div>
 <div id="flash"></div>
+<div id="man" class="ov hide" role="dialog" aria-label="Short Fuse field manual"><div class="card mantext">
+  <div class="manbar"><b>Short Fuse field manual</b><button id="manClose">Close</button></div>
+  <p>For the expert. Do not look at the bomb. Do not let the defuser read this. To open just this manual on a second device, add <b>#manual</b> to the end of this page's address.</p>
+
+  <h3>Basics</h3>
+  <ul>
+    <li>First ask which shape the bomb is. Four of the five shapes change some rules (see Shape twists).</li>
+    <li>Each module's name is printed in its top-left corner. Its light in the top-right corner turns green when solved. The bomb is safe when every module is green.</li>
+    <li>A wrong move flashes the light red and adds a strike. Each strike makes the clock run faster. The third strike detonates the bomb.</li>
+  </ul>
+
+  <h3>Casing clues</h3>
+  <ul>
+    <li><b>Serial number:</b> six characters on a white sticker marked SERIAL. The last character is always a digit. "Vowel" means A, E, I, O or U. "Odd serial" means the last digit is 1, 3, 5, 7 or 9.</li>
+    <li><b>Power cells:</b> a panel marked POWER CELLS with four slots. Count only slots that hold a cell (zero is possible).</li>
+    <li><b>Maker:</b> a plate marked MANUFACTURED BY, naming Orion, Vulcan or Kestrel.</li>
+  </ul>
+  <p><b>Where to look:</b> Briefcase: serial on the left end, cells on the right end, maker on top by the handle. Drum: mixed in among the module panels. Cannonball: three tilted plates near the fuse. Cube: mixed in among the panels on any face. Pyramid: all three on the flat underside.</p>
+
+  <h3>Shape twists</h3>
+  <ul>
+    <li><b>Briefcase:</b> no changes.</li>
+    <li><b>Drum:</b> Cables are read from the bottom up (the bottom cable counts as the first or top cable, and "bottom", "last" and "lowest" mean the topmost). Green switches always go UP.</li>
+    <li><b>Cannonball:</b> Compass pointer goes to the exact opposite of the table (N becomes S, NE becomes SW). Blue fuses go last instead of first.</li>
+    <li><b>Cube:</b> Lamp grid mirror rule flips top to bottom instead of left to right. Fuse direction is reversed (odd serial: highest first; even: lowest first).</li>
+    <li><b>Pyramid:</b> Keypad code step 2 is reversed (swap only if no digit of the result is in the serial). Lamp grid pattern is inverted after any mirroring (lit becomes off, off becomes lit).</li>
+  </ul>
+
+  <h3>Cables</h3>
+  <p>Three to six cables (red, blue, yellow, white, black). Cut exactly one. Count from the top. Use the first rule that applies.</p>
+  <p><b>3 cables:</b> 1. No red cables: cut the second. 2. Otherwise, top cable white: cut the bottom. 3. Otherwise cut the first red from the top.</p>
+  <p><b>4 cables:</b> 1. More than one yellow and the serial is odd: cut the lowest yellow. 2. Otherwise, bottom cable black: cut the top. 3. Otherwise, exactly one blue: cut the second. 4. Otherwise cut the bottom.</p>
+  <p><b>5 cables:</b> 1. Two or more power cells and there is a white cable: cut the lowest white. 2. Otherwise, no black cables: cut the fourth. 3. Otherwise, exactly one red: cut the top. 4. Otherwise cut the third.</p>
+  <p><b>6 cables:</b> 1. No yellow cables and the serial is odd: cut the third. 2. Otherwise, exactly one yellow and more than one white: cut the fourth. 3. Otherwise, no red cables: cut the bottom. 4. Otherwise cut the fifth.</p>
+
+  <h3>Switches</h3>
+  <p>Five switches numbered 1 to 5 from the left, each with a coloured cap. Set each one, then press SET. A wrong SET is a strike.</p>
+  <ul>
+    <li><b>Red:</b> UP if the serial has a vowel, otherwise DOWN.</li>
+    <li><b>Blue:</b> UP if the number of power cells is even (zero is even), otherwise DOWN.</li>
+    <li><b>Green:</b> always DOWN.</li>
+    <li><b>Yellow:</b> UP if the maker is Kestrel, otherwise DOWN.</li>
+    <li><b>White:</b> UP if it is switch 1 or 5, otherwise DOWN.</li>
+    <li><b>Exception:</b> if three or more switches share a colour, every switch of that colour goes the opposite way.</li>
+  </ul>
+
+  <h3>Keypad code</h3>
+  <p>A green READING shows a three-digit number. Work out the code, type it, press ENT. A wrong code is a strike.</p>
+  <p><b>Step 1, by maker:</b> Orion: reverse the digits. Vulcan: add the number of power cells to each digit, keeping only the last digit (8 + 3 = 1). Kestrel: sort the digits smallest to largest.</p>
+  <p><b>Step 2:</b> if any digit of the result also appears in the serial, swap the first and last digits.</p>
+  <p>Example: Kestrel, serial K7QB24, reading 472. Step 1 gives 247. The serial contains 2, so enter 742.</p>
+
+  <h3>Lamp grid</h3>
+  <p>A glowing symbol beside a 3 by 3 grid of lamps. Tap lamps to match the symbol's pattern, then press LOCK. A wrong LOCK is a strike. If the serial has a vowel, mirror the pattern left to right. Patterns below: ■ lit, □ off, rows top to bottom.</p>
+  <div id="manLamps" class="manlamps"></div>
+
+  <h3>Compass</h3>
+  <p>A coloured gem above three small lights, and a dial with eight directions. Count the lit lights, find the direction, turn the pointer, press SET. A wrong SET is a strike.</p>
+  <ul id="manCompass"></ul>
+
+  <h3>Fuse bank</h3>
+  <p>Four fuses with a coloured band and a number. Pull them in order. A wrong pull is a strike.</p>
+  <ol>
+    <li>Odd serial: lowest number to highest. Even serial: highest to lowest.</li>
+    <li>Blue fuses go first, in that direction.</li>
+    <li>Non-blue fuses whose number is in the serial go last, in that direction.</li>
+    <li>The rest go in between, in that direction.</li>
+  </ol>
+  <p>Example: serial B4PX86 (even). Fuses red 3, blue 8, yellow 1, green 6. Order: 8, 3, 1, 6.</p>
+  <p><button id="manClose2">Close manual</button></p>
+</div></div>
+
 
 <div id="menu" class="ov"><div class="card">
   <h1>Short Fuse</h1>
@@ -58,10 +134,12 @@ a{color:var(--hz)}
     <li>The defuser keeps this iPad. The expert opens the field manual on another device or on paper.</li>
     <li>Pick a bomb shape, or Random for a new one each game. Drag anywhere to spin it. Every side matters.</li>
     <li>Tap a module to zoom in, then tap its parts. Tap empty space or Back to zoom out.</li>
-    <li>Three strikes, or the clock hitting zero, and it's over. Each strike speeds the clock up.</li>
+    <li>Three strikes, or the clock hitting zero, and it's over. Each strike speeds the clock up. Relaxed gives you double time. Challenge is the tight clock.</li>
   </ol>
   <p class="lbl">Bomb shape</p>
   <div class="styles" id="styles"></div>
+  <p class="lbl">Clock</p>
+  <div class="styles" id="modes"></div>
   <p class="lbl">Difficulty</p>
   <div class="diffs" id="diffs"></div>
   <p class="small" id="manualNote">Your partner needs the Short Fuse field manual.</p>
@@ -71,6 +149,7 @@ a{color:var(--hz)}
   <h2 id="endTitle">Defused</h2>
   <p id="endMsg"></p>
   <div class="styles" id="styles2"></div>
+  <div class="styles" id="modes2"></div>
   <div class="diffs" id="diffs2"></div>
 </div></div>
 
@@ -485,7 +564,10 @@ function tap(x,y){
 }
 
 /* ---------- game setup ---------- */
-const DIFF=[{k:'Training',n:3,time:300,d:'3 modules, 5:00'},{k:'Standard',n:5,time:300,d:'5 modules, 5:00'},{k:'Hard',n:8,time:360,d:'8 modules, 6:00'},{k:'Expert',n:11,time:420,d:'11 modules, 7:00'}];
+const DIFF=[{k:'Training',n:3,time:300},{k:'Standard',n:5,time:300},{k:'Hard',n:8,time:360},{k:'Expert',n:11,time:420}];
+let timeMode='Relaxed';
+const clockFor=df=>df.time*(timeMode==='Challenge'?1:2);
+const mmss=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
 const TYPES=[Cables,Switches,Code,Lamps,Compass,Fuses];
 function start(df){
   audioOn();info=makeInfo();
@@ -493,7 +575,7 @@ function start(df){
   const types=[];let pool=[];for(let i=0;i<df.n;i++){if(!pool.length)pool=shuffle(TYPES.slice());types.push(pool.pop())}
   G.mods=types.map(T=>new T());
   const timer=new Timer();
-  G.timer=timer;G.time=df.time;G.total=df.time;G.rate=1;G.strikes=0;G.state='play';G.df=df;G.lastSec=Math.ceil(df.time);G.timerKey='';
+  G.timer=timer;const T=clockFor(df);G.time=T;G.total=T;G.mode=timeMode;G.rate=1;G.strikes=0;G.state='play';G.df=df;G.lastSec=Math.ceil(T);G.timerKey='';
   zoom=null;anim=null;$('back').style.display='none';
   const ts=buildBomb(key,timer,G.mods);
   bomb.quaternion.copy(basisQ(ts.n,ts.up).invert()).premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(.3,-.45,0)));cam.position.set(0,0,baseDist);
@@ -504,17 +586,28 @@ function showEnd(won){
   $('endTitle').style.color=won?'var(--grn)':'var(--red)';
   const t=Math.max(0,G.time),mm=Math.floor(t/60),ss=String(Math.floor(t%60)).padStart(2,'0');
   const solved=G.mods.filter(m=>m.solved).length;
-  $('endMsg').textContent=won?`${G.df.k} ${G.shapeName.toLowerCase()} made safe with ${mm}:${ss} to spare and ${G.strikes} strike${G.strikes===1?'':'s'}. Play again?`:`${G.why} You cleared ${solved} of ${G.mods.length} modules. Try again?`;
+  $('endMsg').textContent=won?`${G.df.k}${G.mode==='Challenge'?' challenge':''} ${G.shapeName.toLowerCase()} made safe with ${mm}:${ss} to spare and ${G.strikes} strike${G.strikes===1?'':'s'}. Play again?`:`${G.why} You cleared ${solved} of ${G.mods.length} modules. Try again?`;
   $('end').classList.remove('hide');
 }
 let styleChoice='Random';
 function drawStyles(){for(const id of['styles','styles2'])$(id).innerHTML=['Random',...SHAPE_KEYS].map(k=>`<button aria-pressed="${k===styleChoice}" data-s="${k}" title="${k==='Random'?'A different shape each game':SHAPES[k].blurb}">${k}</button>`).join('')}
 drawStyles();
-document.addEventListener('click',e=>{const b=e.target.closest('.styles button');if(!b)return;styleChoice=b.dataset.s;drawStyles();if(G.state==='menu'&&styleChoice!=='Random'){demo(styleChoice)}});
-for(const id of['diffs','diffs2'])$(id).innerHTML=DIFF.map((d,i)=>`<button data-i="${i}"><b>${d.k}</b><span>${d.d}</span></button>`).join('');
-document.querySelectorAll('.diffs button').forEach(b=>b.addEventListener('click',()=>start(DIFF[+b.dataset.i])));
-const ML=document.querySelector('meta[name="short-fuse-manual"]');
-if(ML)$('manualNote').innerHTML=`Your partner needs the <a href="${ML.content}" target="_blank" rel="noopener">Short Fuse field manual</a>. Open it on another device, or print it.`;
+document.addEventListener('click',e=>{const b=e.target.closest('.styles button[data-s]');if(!b)return;styleChoice=b.dataset.s;drawStyles();if(G.state==='menu'&&styleChoice!=='Random'){demo(styleChoice)}});
+function drawDiffs(){
+  for(const id of['modes','modes2'])$(id).innerHTML=[['Relaxed','Double time'],['Challenge','Tight clock']].map(([k,t])=>`<button aria-pressed="${k===timeMode}" data-m="${k}" title="${t}">${k==='Relaxed'?'Relaxed (double time)':'Challenge'}</button>`).join('');
+  for(const id of['diffs','diffs2'])$(id).innerHTML=DIFF.map((d,i)=>`<button data-i="${i}"><b>${d.k}</b><span>${d.n} modules, ${mmss(clockFor(d))}</span></button>`).join('');
+}
+drawDiffs();
+document.addEventListener('click',e=>{const m=e.target.closest('[data-m]');if(m){timeMode=m.dataset.m;drawDiffs();return}const b=e.target.closest('.diffs button');if(b)start(DIFF[+b.dataset.i])});
+$('manualNote').innerHTML=`Your partner needs the <a href="#manual" id="manLink">Short Fuse field manual</a>. Open this page with #manual on the end on another device, or print the manual.`;
+$('manLamps').innerHTML=Object.keys(LAMPS).map(k=>`<div><b>${k}</b><pre>${[0,1,2].map(r=>LAMPS[k].slice(r*3,r*3+3).replace(/1/g,'\u25A0').replace(/0/g,'\u25A1')).join('\n')}</pre></div>`).join('');
+$('manCompass').innerHTML=Object.keys(COMPASS).map(k=>`<li><b>${k[0].toUpperCase()+k.slice(1)} gem:</b> ${COMPASS[k].map((d,i)=>i+' lit '+d).join(', ')}</li>`).join('');
+function showMan(on){$('man').classList.toggle('hide',!on);if(on)$('man').scrollTop=0}
+const fromHash=()=>showMan(location.hash==='#manual');
+addEventListener('hashchange',fromHash);fromHash();
+const closeMan=()=>{if(location.hash==='#manual')history.replaceState(null,'',location.pathname+location.search);showMan(false)};
+$('manClose').addEventListener('click',closeMan);$('manClose2').addEventListener('click',closeMan);
+$('manLink').addEventListener('click',e=>{e.preventDefault();showMan(true)});
 
 /* ---------- loop ---------- */
 let last=performance.now();
